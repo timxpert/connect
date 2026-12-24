@@ -9,6 +9,7 @@ import { alertsAllowed, alertsSupported, askForAlerts, notify, pushOn, registerA
 import { startPresence } from './presence';
 import { TopBars } from './topbars';
 import { StatusLayer, StatusScreen, useUnseenStatus } from './status';
+import { holdVideos } from './youtube';
 import { keyboardOver, useKeyboardOverlay } from './keyboard';
 import { guardDevice } from './device';
 import { CHAT_COLORS, useAppearance } from './appearance';
@@ -746,6 +747,11 @@ function FocusPrompt({ onClose, onStart }: { onClose: () => void; onStart: (minu
   const [own, setOwn] = useState('');
   const custom = own !== '';
   const mins = custom ? Math.min(300, Math.max(5, Math.round(Number(own) || 0))) : m;
+  // the lesson waits while you choose
+  useEffect(() => {
+    holdVideos(true);
+    return () => holdVideos(false);
+  }, []);
   return (
     <div className="cx-sheet-wrap">
       <div className="cx-sheet cx-focus-ask" role="dialog" aria-modal="true" aria-label="Focus mode">

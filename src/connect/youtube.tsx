@@ -62,6 +62,15 @@ export async function ytRatio(id: string): Promise<number | null> {
   }
 }
 
+/* While a sheet like "How long do you want to study?" is open, lessons stay paused */
+let held = false;
+const HOLD = 'cx:hold-videos';
+export function holdVideos(on: boolean) {
+  held = on;
+  if (on) document.querySelectorAll('video').forEach((v) => v.pause());
+  window.dispatchEvent(new Event(HOLD));
+}
+
 const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
 const clock = (s: number) => {
   const t = Math.max(0, Math.floor(s));
@@ -99,6 +108,15 @@ export function YouTubePlayer({ id, className, style, watermark, onEnded, onWatc
     wasPlaying.current = on;
   }, [state]);
   useEffect(() => () => setPlaying(false, wasPlaying.current), []);
+  // pause now, and again if it starts while held
+  useEffect(() => {
+    const stop = () => held && player.current?.pauseVideo();
+    window.addEventListener(HOLD, stop);
+    return () => window.removeEventListener(HOLD, stop);
+  }, []);
+  useEffect(() => {
+    if (held && (state === 1 || state === 3)) player.current?.pauseVideo();
+  }, [state]);
 
   useEffect(() => {
     let live = true;
