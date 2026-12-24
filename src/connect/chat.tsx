@@ -868,7 +868,8 @@ function BubbleView({
           ) : (
             // a still with a play button; tapping opens it full screen
             <button type="button" className="cx-msg-media cx-msg-vid" onClick={() => onOpen(m)} aria-label="Play video">
-              {m.thumb ? <img src={m.thumb} alt="" /> : <video src={`${m.media_url}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} />}
+              {/* the video's own first frame, sharp; the small preview shows only until it loads */}
+              <video src={`${m.media_url}#t=0.1`} poster={m.thumb ?? undefined} muted playsInline preload="metadata" tabIndex={-1} />
               <span className="cx-msg-play" aria-hidden="true">
                 <Icon name="play" size={26} filled />
               </span>
@@ -1320,11 +1321,9 @@ export function Chat({ id }: { id: string }) {
       }
       return;
     }
-    setDownloaded((d) => {
-      const next = new Set(d).add(m.id);
-      rememberDownloaded(next);
-      return next;
-    });
+    markDownloaded(m.id);
+    // like WhatsApp: a photo or video you download goes to your phone (gallery / Downloads) too
+    if (m.sender_id !== me?.id) saveToPhone(m, toast);
   };
 
   /* holding a message */

@@ -20,7 +20,7 @@ import { specialLine } from './special';
 import { StudyNudge } from './learning';
 import { LiveCard, LiveSheet, PollCard, PollSheet } from './polls-live';
 import { typingLine, useTyping, useTypingRoom, useTypingSender } from './typing';
-import type { Attachment, GroupHistory, GroupInfo, GroupInvite, GroupMessage, GroupReader, Profile } from './types';
+import type { Attachment, GroupHistory, GroupInfo, GroupInvite, GroupMessage, GroupReader, Message, Profile } from './types';
 import { A, Avatar, BeltBadge, Empty, Icon, Loading, SenseiBadge, TeamRole } from './ui';
 import { coalesce } from './coalesce';
 import { useHidden } from './hidden';
@@ -509,12 +509,15 @@ function GroupChatInner() {
     if (r.mr.state !== 'inactive') r.mr.stop();
   };
 
-  const download = (m: GroupMessage) =>
+  const download = (m: GroupMessage) => {
     setDownloaded((d) => {
       const next = new Set(d).add(m.id);
       rememberDownloaded(next);
       return next;
     });
+    // like WhatsApp: a photo or video you download goes to your phone (gallery / Downloads) too
+    if ((m.kind === 'image' || m.kind === 'video') && m.sender_id !== me?.id) saveToPhone(m as unknown as Message, toast);
+  };
 
   /* holding a message */
   const react = async (m: GroupMessage, emoji: string) => {
