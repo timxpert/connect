@@ -607,7 +607,12 @@ function Composer({ start, onClose, onPosted }: { start: 'text' | 'media'; onClo
     if (start === 'media') pick.current?.click();
     else area.current?.focus();
   }, [start]);
-  useEffect(() => () => file && URL.revokeObjectURL(file.url), [file]);
+  useEffect(
+    () => () => {
+      if (file) URL.revokeObjectURL(file.url);
+    },
+    [file],
+  );
   // the text box grows with the words, so they stay in the middle
   useEffect(() => {
     const a = area.current;
