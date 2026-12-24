@@ -10926,19 +10926,20 @@ html.cx-st-on .cx-toast {
   scrollbar-width: none;
   padding: 4px;
 }
+.cx-st-fonts {
+  gap: 18px;
+}
 .cx-st-fonts button {
   flex: none;
-  padding: 6px 12px;
+  padding: 4px 0;
   border: 0;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.12);
+  background: none;
   color: inherit;
-  font-size: 1rem;
+  font-size: 1.05rem;
   cursor: pointer;
-  opacity: 0.75;
+  opacity: 0.55;
 }
 .cx-st-fonts button.is-on {
-  background: rgba(0, 0, 0, 0.3);
   opacity: 1;
 }
 .cx-st-colors button,
@@ -10952,8 +10953,6 @@ html.cx-st-on .cx-toast {
   border: 0;
   border-radius: 50%;
   cursor: pointer;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
-  transition: transform 0.15s;
 }
 .cx-st-colors .is-on {
   box-shadow: 0 0 0 2px currentColor;
@@ -11075,7 +11074,7 @@ html.cx-st-on .cx-toast {
 .cx-st-caption {
   margin: 0;
   padding: 10px 18px;
-  background: rgba(0, 0, 0, 0.5);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
   text-align: center;
   line-height: 1.45;
   white-space: pre-wrap;
@@ -11097,8 +11096,7 @@ html.cx-st-on .cx-toast {
   gap: 6px;
   padding: 10px 16px;
   border: 0;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.35);
+  background: none;
   color: #fff;
   font: inherit;
   font-weight: 600;

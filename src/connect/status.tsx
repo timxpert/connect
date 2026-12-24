@@ -160,7 +160,7 @@ export function StatusRow() {
             {poster
               ? shown.length
                 ? `${shown.length} ${shown.length === 1 ? 'update' : 'updates'} · ${timeAgo(last!.created_at)}`
-                : 'Tap to add a status. It disappears after 24 hours.'
+                : 'Add a status'
               : `${fresh ? 'New status' : 'Status'} · ${timeAgo(last!.created_at)}`}
           </small>
         </span>
@@ -291,7 +291,7 @@ export function StatusLayer() {
             setList((l) => [...l, s]);
             setCompose(null);
             changed();
-            toast('Status posted. It disappears in 24 hours.');
+            toast('Posted');
           }}
         />
       )}
@@ -598,7 +598,7 @@ function Viewers({ s, onClose }: { s: Status; onClose: () => void }) {
         {list === null ? (
           <p className="cx-st-none">Loading…</p>
         ) : list.length === 0 ? (
-          <p className="cx-st-none">When people watch this status, they show here.</p>
+          <p className="cx-st-none">Nobody has watched it yet.</p>
         ) : (
           <ul>
             {list.map((v) => (
@@ -791,9 +791,7 @@ function Composer({ start, onClose, onPosted }: { start: 'text' | 'media'; onClo
           {mode === 'media' ? (
             <input value={body} onChange={(e) => setBody(e.target.value)} placeholder="Add a caption" maxLength={700} aria-label="Caption" />
           ) : (
-            <span className="cx-st-hint" style={{ color: ink }}>
-              Disappears after 24 hours
-            </span>
+            <span className="cx-st-hint" />
           )}
           <button type="submit" className={mode === 'text' && bg === '#6d32e8' ? 'cx-st-send is-light' : 'cx-st-send'} disabled={progress !== null} aria-label="Post status">
             <Icon name="send" size={20} />
