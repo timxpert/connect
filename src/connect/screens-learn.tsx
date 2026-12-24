@@ -222,12 +222,18 @@ export function Learn() {
     backTo.current = true;
     let id: string | null = null;
     try {
+      // only once, straight after a lesson (not every time Learn opens)
       id = sessionStorage.getItem('cx-last-lesson');
+      sessionStorage.removeItem('cx-last-lesson');
     } catch {
       /* storage blocked */
     }
     const row = id ? document.querySelector(`[data-lesson="${id}"]`) : null;
-    if (row) requestAnimationFrame(() => row.scrollIntoView({ block: 'center' }));
+    if (!row) return;
+    // already in view (Connect put the list back where you were): leave it still
+    const r = row.getBoundingClientRect();
+    if (r.top > 60 && r.bottom < window.innerHeight - 80) return;
+    row.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
   }, [list]);
 
   const move = async (l: Lesson, dir: -1 | 1) => {

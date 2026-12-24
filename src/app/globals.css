@@ -53,7 +53,8 @@
 }
 
 html {
-  scroll-behavior: smooth;
+  /* smooth only where Connect asks for it; switching screens must not animate */
+  scroll-behavior: auto;
   -webkit-text-size-adjust: 100%;
 }
 

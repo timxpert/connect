@@ -85,20 +85,47 @@ export function to(path: string) {
   return `${prefix()}${path === '/' && prefix() ? '' : path}` || '/';
 }
 
+/* Where you were on each main screen, so switching tabs (or going back) opens it
+   where you left it, at once: no scrolling animation and no jump */
+const TAB_PATHS = new Set(['/', '/learn', '/status', '/messages', '/students', '/connections']);
+const spots = new Map<string, number>();
+let lastPath = '';
+export function rememberSpot() {
+  if (lastPath) spots.set(lastPath, window.scrollY);
+}
+/** Called right after a new screen is drawn, before the phone shows it */
+export function placeScreen(path: string, back: boolean) {
+  const y = back || TAB_PATHS.has(path) ? (spots.get(path) ?? 0) : 0;
+  window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
+  lastPath = path;
+}
+let goingBack = true;
+export const wentBack = () => {
+  const b = goingBack;
+  goingBack = true;
+  return b;
+};
+
 export function navigate(path: string) {
+  rememberSpot();
+  goingBack = false;
   if (hashMode()) {
     window.location.hash = path;
   } else {
     window.history.pushState({}, '', to(path));
     window.dispatchEvent(new PopStateEvent('popstate'));
   }
-  window.scrollTo({ top: 0 });
 }
+export { currentPath };
 
 export function useRoute(): Route | null {
   const [route, setRoute] = useState<Route | null>(null);
   useEffect(() => {
-    const update = () => setRoute(parse(currentPath()));
+    if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
+    const update = () => {
+      rememberSpot();
+      setRoute(parse(currentPath()));
+    };
     update();
     window.addEventListener('popstate', update);
     window.addEventListener('hashchange', update);

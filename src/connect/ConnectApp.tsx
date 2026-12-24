@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { ConnectProvider, isMember, useConnect } from './context';
 import { Composer, openComposer } from './compose';
 import { onVisitorChange, visitorChosen } from './visitor';
@@ -17,7 +17,7 @@ import { Appearance as AppearanceScreen } from './screens-appearance';
 import { createDemoApi } from './demo-api';
 import { peek, withCache } from './cache';
 import { useDragToClose } from './drag';
-import { navigate, to, useRoute, type Route } from './router';
+import { currentPath, navigate, placeScreen, to, useRoute, wentBack, type Route } from './router';
 import type { AlertLevel, ConnectApi, Profile } from './types';
 import { A, Avatar, Icon, Loading, NavIcon } from './ui';
 import { Feed, PostScreen, ProfileScreen, Students } from './screens-browse';
@@ -56,6 +56,10 @@ function useApi(): ConnectApi | null {
 export function ConnectApp() {
   const api = useApi();
   const route = useRoute();
+  // each screen opens at its place before it's shown (no jump, no scrolling animation)
+  useLayoutEffect(() => {
+    if (route) placeScreen(currentPath(), wentBack());
+  }, [route]);
   if (!api || !route) {
     return (
       <div className="cx">
