@@ -104,11 +104,14 @@ function until(ms: number) {
   const d = Math.round(h / 24);
   return d === 1 ? '1 day' : `${d} days`;
 }
+/** Google Meet or Motion Dojo Meet (any joinmotiondojo.com link) */
+export const MEET_RE = /^https:\/\/(meet\.google\.com\/[a-z0-9-]+|([a-z0-9-]+\.)*joinmotiondojo\.com\/\S+)/i;
+export const meetName = (link: string) => (/^https:\/\/([a-z0-9-]+\.)*joinmotiondojo\.com\//i.test(link) ? 'Motion Dojo Meet' : 'Google Meet');
 const gcal = (l: Live) => {
   const z = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const a = new Date(l.at);
   const b = new Date(a.getTime() + l.mins * 60000);
-  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`Motion Dojo: ${l.t}`)}&dates=${z(a)}/${z(b)}&details=${encodeURIComponent(`Join on Google Meet: ${l.link}`)}&location=${encodeURIComponent(l.link)}`;
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`Motion Dojo: ${l.t}`)}&dates=${z(a)}/${z(b)}&details=${encodeURIComponent(`Join on ${meetName(l.link)}: ${l.link}`)}&location=${encodeURIComponent(l.link)}`;
 };
 
 export function LiveCard({ m, team = false, onRecording }: { m: GroupMessage; team?: boolean; onRecording?: (video: string, onLearn: boolean) => Promise<void> }) {
@@ -163,7 +166,7 @@ export function LiveCard({ m, team = false, onRecording }: { m: GroupMessage; te
         </p>
       )}
       <p className="cx-live-where">
-        <Icon name="cam" size={15} /> Google Meet
+        <Icon name="cam" size={15} /> {meetName(live.link)}
       </p>
       {state !== 'ended' && (
         <div className="cx-live-btns">
@@ -323,7 +326,7 @@ export function LiveSheet({ onClose, onSend, now = false }: { onClose: () => voi
     const v = link.trim().replace(/^http:\/\//i, 'https://');
     return /^https:\/\//i.test(v) ? v : `https://${v}`;
   })();
-  const goodLink = /^https:\/\/meet\.google\.com\/[a-z0-9-]+/i.test(meetLink);
+  const goodLink = MEET_RE.test(meetLink);
   const ok = t.trim() && !Number.isNaN(at.getTime()) && goodLink;
   const send = async () => {
     setBusy(true);
@@ -343,7 +346,7 @@ export function LiveSheet({ onClose, onSend, now = false }: { onClose: () => voi
           <label className="cx-invite-label" htmlFor="live-t">
             Title
           </label>
-          <input id="live-t" className="cx-invite-name" maxLength={120} value={t} onChange={(e) => setT(e.target.value)} placeholder="Phase 2: easing Q&A" autoFocus />
+          <input id="live-t" className="cx-invite-name" maxLength={120} value={t} onChange={(e) => setT(e.target.value)} placeholder="Easing Q&A" autoFocus />
           {!now && (
           <span className="cx-make-row">
             <label>
@@ -359,7 +362,7 @@ export function LiveSheet({ onClose, onSend, now = false }: { onClose: () => voi
 {!now && (
           <>
           <label className="cx-invite-label" htmlFor="live-len">
-            How long
+            Length
           </label>
           <select id="live-len" className="cx-invite-name" value={mins} onChange={(e) => setMins(Number(e.target.value))}>
             {[30, 45, 60, 90, 120].map((n) => (
@@ -371,17 +374,10 @@ export function LiveSheet({ onClose, onSend, now = false }: { onClose: () => voi
           </>
           )}
           <label className="cx-invite-label" htmlFor="live-link">
-            Google Meet link
+            Link
           </label>
-          <input id="live-link" className="cx-invite-name" inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://meet.google.com/abc-defg-hij" />
-          <p className="cx-fwd-note">
-            No link yet?{' '}
-            <a href="https://meet.google.com/new" target="_blank" rel="noreferrer">
-              Open Google Meet
-            </a>
-            {' '}and copy the link. Free group calls end after 60 minutes.
-          </p>
-          {link.trim() && !goodLink && <p className="cx-fwd-note cx-make-err">Paste a meet.google.com link.</p>}
+          <input id="live-link" className="cx-invite-name" inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Google Meet or Motion Dojo Meet" />
+          {link.trim() && !goodLink && <p className="cx-fwd-note cx-make-err">Use a Google Meet or Motion Dojo Meet link.</p>}
         </div>
         <button type="button" className="btn btn-primary cx-addp-go" disabled={!ok || busy} onClick={send}>
           {busy ? 'Sending…' : now ? 'Start call' : 'Send'}

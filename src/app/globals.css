@@ -8935,7 +8935,7 @@ html.cx-in-chat body {
 }
 .cx-make-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
 }
 .cx-make-row label {
@@ -9680,7 +9680,7 @@ html[data-cx-theme='dark'] .cx-sheet .btn-light:hover {
 }
 html[data-cx-theme='dark'] .cx-sheet .btn-primary:disabled {
   background: #3b2d63;
-  color: rgba(255, 255, 255, 0.55);
+  color: #fff;
 }
 html[data-cx-theme='dark'] .cx-focus-lock {
   background: rgba(167, 123, 255, 0.16);
@@ -11521,4 +11521,18 @@ html[data-cx-theme='dark'] .cx-msg.is-mine .cx-link {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+
+/* Live class sheet: day and time fit side by side, no sideways scrolling */
+.cx-make-body {
+  overflow-x: hidden;
+}
+.cx-make-row > label {
+  min-width: 0;
+}
+.cx-make-row input[type='date'],
+.cx-make-row input[type='time'] {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
