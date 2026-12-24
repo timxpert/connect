@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { isMember, useConnect } from './context';
 import { openComposer, POST_DONE, POST_FAIL, POST_PROGRESS, POST_START, type PostingDetail } from './compose';
 import { navigate } from './router';
+import { withLinks } from './format';
 import { play } from './sounds';
 import { timeAgo } from './media';
 import { profileLinks } from './links';
@@ -770,7 +771,7 @@ export function PostScreen({ id }: { id: string }) {
           <PersonLine p={post.author} when={post.created_at} />
           {post.community ? <span className="cx-tag">Community</span> : post.tag === 'feedback' && <span className="cx-tag">Wants feedback</span>}
         </header>
-        {post.caption && <p className="cx-caption">{post.caption}</p>}
+        {post.caption && <p className="cx-caption">{withLinks(post.caption)}</p>}
         <Media post={post} priority />
         <footer className="cx-post-actions">
           <LikeButton post={post} onChange={() => setLikeTick((t) => t + 1)} />

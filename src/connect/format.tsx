@@ -39,8 +39,40 @@ function inline(text: string, mention: Mention, key = ''): React.ReactNode[] {
   return out;
 }
 
+/* ---------- Links you can tap ---------- */
+const URL_RE = /\b((?:https?:\/\/|www\.)[^\s<>"']+|[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|co|ng|dev|app|me|ly|gl|tv|ai|link|site|xyz|edu|gov|info|uk|ca)(?:\/[^\s<>"']*)?)/gi;
+
+/** Plain text with web addresses turned into links; other text goes through `rest` */
+export function withLinks(text: string, rest: (t: string) => React.ReactNode = (t) => t): React.ReactNode {
+  const out: React.ReactNode[] = [];
+  let last = 0;
+  let i = 0;
+  for (const m of text.matchAll(URL_RE)) {
+    let url = m[0];
+    const at = m.index ?? 0;
+    // an email address is not a web link
+    if (text[at - 1] === '@') continue;
+    // full stops, commas and closing brackets after a link belong to the sentence
+    const trail = /[.,!?;:)\]]+$/.exec(url);
+    if (trail && !(trail[0].startsWith(')') && url.includes('('))) url = url.slice(0, -trail[0].length);
+    if (!url) continue;
+    if (at > last) out.push(<React.Fragment key={`t${i++}`}>{rest(text.slice(last, at))}</React.Fragment>);
+    const href = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+    out.push(
+      <a key={`a${i++}`} className="cx-link" href={href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+        {url}
+      </a>,
+    );
+    last = at + url.length;
+  }
+  if (!out.length) return rest(text);
+  if (last < text.length) out.push(<React.Fragment key={`t${i++}`}>{rest(text.slice(last))}</React.Fragment>);
+  return out;
+}
+
 /** A message body with lists and bold/italic/underline/strike */
-export function Rich({ text, mention }: { text: string; mention: Mention }) {
+export function Rich({ text, mention: plainMention }: { text: string; mention: Mention }) {
+  const mention: Mention = (t) => withLinks(t, plainMention);
   const lines = text.split('\n');
   const blocks: React.ReactNode[] = [];
   let para: string[] = [];

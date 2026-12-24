@@ -95,7 +95,7 @@ class ScreenGuard extends React.Component<{ children: React.ReactNode }, { error
 const TABS = [
   { path: '/', label: 'Feed', icon: 'home' as const, nav: 'home' as const, match: ['feed', 'post'] },
   { path: '/learn', label: 'Learn', icon: 'learn' as const, nav: 'learn' as const, match: ['learn', 'lesson', 'lesson-edit', 'assignment', 'live-rec'] },
-  { path: '/students', label: 'Members', icon: 'people' as const, nav: 'members' as const, match: ['students', 'profile', 'challenge'] },
+  { path: '/students', label: 'Members', icon: 'people' as const, nav: 'members' as const, match: ['students', 'profile', 'challenge'], desktopOnly: true },
   // On phones Connections lives in the account menu, to keep the bottom bar to five
   { path: '/connections', label: 'Connections', icon: 'link2' as const, nav: 'members' as const, match: ['connections'], desktopOnly: true },
   { path: '/status', label: 'Status', icon: 'status' as const, nav: 'status' as const, match: ['status'] },
@@ -557,6 +557,11 @@ function Shell({ route }: { route: Route }) {
                     {me && (
                       <A path={`/u/${me.handle}`} role="menuitem">
                         Your profile
+                      </A>
+                    )}
+                    {member && (
+                      <A path="/students" role="menuitem" className="cx-menu-phone">
+                        Members
                       </A>
                     )}
                     {member && (

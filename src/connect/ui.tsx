@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { onLinkClick, to } from './router';
+import { navigate, onLinkClick, to } from './router';
+import { withLinks } from './format';
 import { useConnect } from './context';
 import { driveFolderId, isTall, timeAgo, toEmbed } from './media';
 import { PHASES, type Post, type Profile } from './types';
@@ -720,9 +721,10 @@ export function PostCard({ post, plain = false, pinned = false }: { post: Post; 
         <PostMenu post={post} />
       </header>
       {post.caption && (
-        <A path={`/p/${post.id}`} className="cx-caption-link">
-          <p className="cx-caption">{post.caption}</p>
-        </A>
+        // tapping the words opens the post; a link in them opens the link
+        <p className="cx-caption cx-caption-link" onClick={(e) => !(e.target as HTMLElement).closest('a') && navigate(`/p/${post.id}`)}>
+          {withLinks(post.caption)}
+        </p>
       )}
       {post.kind === 'image' ? (
         <A path={`/p/${post.id}`} className="cx-post-media" aria-label="Open post">

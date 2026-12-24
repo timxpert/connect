@@ -11489,3 +11489,24 @@ html[data-cx-theme='dark'] .cx-st-fab.is-small {
   width: 100%;
   box-sizing: border-box;
 }
+
+/* Web addresses in messages and posts */
+.cx-link {
+  color: var(--violet);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.cx-msg.is-mine .cx-link {
+  color: inherit;
+}
+html[data-cx-theme='dark'] .cx-link {
+  color: #a77bff;
+}
+html[data-cx-theme='dark'] .cx-msg.is-mine .cx-link {
+  color: inherit;
+}
+.cx-caption-link {
+  cursor: pointer;
+}
