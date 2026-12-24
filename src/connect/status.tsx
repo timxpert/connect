@@ -18,11 +18,36 @@ const OPEN = 'cx:status-open';
 const COMPOSE = 'cx:status-compose';
 const SHOW_MS = 6000;
 const MAX_SECONDS = 60;
-export const STATUS_BGS = ['#6d32e8', '#140a2e', '#c8ff3d'];
+export const STATUS_BGS = ['#6d32e8', '#140a2e', '#c8ff3d', '#a77bff', '#e0245e', '#ff8a00', '#1d63d8', '#1e8449', '#ffffff'];
+export const STATUS_FONTS: { key: string; name: string; css: string; size?: number }[] = [
+  { key: 'jakarta', name: 'Clean', css: "'Plus Jakarta Sans', system-ui, sans-serif" },
+  { key: 'bebas', name: 'Bold', css: "'Bebas Neue', Impact, sans-serif", size: 1.35 },
+  { key: 'playfair', name: 'Serif', css: "'Playfair Display', Georgia, serif" },
+  { key: 'pacifico', name: 'Script', css: "'Pacifico', cursive", size: 0.9 },
+  { key: 'caveat', name: 'Hand', css: "'Caveat', cursive", size: 1.3 },
+  { key: 'mono', name: 'Mono', css: "'Space Mono', ui-monospace, monospace", size: 0.85 },
+];
+const fontOf = (k: string | null | undefined) => STATUS_FONTS.find((f) => f.key === k) ?? STATUS_FONTS[0];
+/** The extra fonts load only when a status needs them */
+function loadFonts() {
+  if (document.getElementById('cx-st-fonts')) return;
+  const l = document.createElement('link');
+  l.id = 'cx-st-fonts';
+  l.rel = 'stylesheet';
+  l.href = 'https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Caveat:wght@600&family=Pacifico&family=Playfair+Display:wght@600&family=Space+Mono:wght@700&display=swap';
+  document.head.appendChild(l);
+}
 export const REACTIONS = ['😍', '🔥', '😂', '😮', '👏', '🙏'];
 
 const live = (list: Status[] | null | undefined) => (list ?? []).filter((s) => Date.parse(s.expires_at) > Date.now());
-const inkOn = (bg: string | null) => (bg === '#c8ff3d' ? '#000' : '#fff');
+/** Black words on light colours (Electric Lime, white…), white on dark ones (Dojo Violet…) */
+const inkOn = (bg: string | null) => {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(bg ?? '');
+  if (!m) return '#fff';
+  const [r, g, b] = m.slice(1).map((h) => parseInt(h, 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.4 ? '#000' : '#fff';
+};
 
 export const openStatus = () => window.dispatchEvent(new Event(OPEN));
 export const openStatusComposer = (kind: 'text' | 'media') => window.dispatchEvent(new CustomEvent(COMPOSE, { detail: kind }));
@@ -239,8 +264,7 @@ export function StatusLayer() {
           onReact={(s, emoji) => {
             const next = s.reaction === emoji ? null : emoji;
             patch(s.id, { reaction: next, seen: true });
-            api.reactStatus(s.id, next).then(
-              () => toast(next ? 'Reaction sent' : 'Reaction removed'),
+            api.reactStatus(s.id, next).catch(
               (e: Error) => {
                 patch(s.id, { reaction: s.reaction });
                 toast(e.message);
@@ -249,7 +273,6 @@ export function StatusLayer() {
           }}
           onReply={async (s, text) => {
             await api.replyStatus(s, text);
-            toast('Reply sent');
           }}
           onDelete={async (s) => {
             await api.deleteStatus(s.id);
@@ -308,6 +331,14 @@ function Player({
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [pop, setPop] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const say = (t: string) => {
+    setNote(t);
+    window.setTimeout(() => setNote((n) => (n === t ? '' : n)), 1800);
+  };
+  useEffect(() => {
+    if (s.kind === 'text' && s.font && s.font !== 'jakarta') loadFonts();
+  }, [s.kind, s.font]);
   const vid = useRef<HTMLVideoElement>(null);
   const box = useRef<HTMLInputElement>(null);
   const paused = held || typing || sheet || !ready;
@@ -415,6 +446,7 @@ function Player({
     try {
       await onReply(s, body);
       setText('');
+      say('Sent');
       box.current?.blur();
     } catch (e) {
       toast((e as Error).message);
@@ -425,6 +457,7 @@ function Player({
 
   const react = (emoji: string) => {
     onReact(s, emoji);
+    if (s.reaction === emoji) say('Reaction removed');
     if (s.reaction !== emoji) {
       setPop(emoji);
       window.setTimeout(() => setPop(null), 900);
@@ -474,7 +507,7 @@ function Player({
 
       <div className="cx-st-stage" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { touch.current = null; setHeld(false); setDy(0); }} onContextMenu={(e) => e.preventDefault()}>
         {s.kind === 'text' ? (
-          <p className={`cx-st-say${len < 60 ? ' is-big' : len > 200 ? ' is-small' : ''}`} style={{ color: inkOn(bg) }}>
+          <p className={`cx-st-say${len < 60 ? ' is-big' : len > 200 ? ' is-small' : ''}`} style={{ color: inkOn(bg), fontFamily: fontOf(s.font).css, '--fs': fontOf(s.font).size ?? 1 } as React.CSSProperties}>
             {s.body}
           </p>
         ) : s.kind === 'image' ? (
@@ -497,6 +530,7 @@ function Player({
         </footer>
       ) : (
         <footer className="cx-st-foot">
+          {note && <span className="cx-st-note">{note}</span>}
           {typing && (
             <div className="cx-st-reacts" role="group" aria-label="React">
               {REACTIONS.map((e) => (
@@ -597,6 +631,8 @@ function Composer({ start, onClose, onPosted }: { start: 'text' | 'media'; onClo
   const { api, toast } = useConnect();
   const [mode, setMode] = useState<'text' | 'media'>(start);
   const [bg, setBg] = useState(STATUS_BGS[0]);
+  const [font, setFont] = useState(STATUS_FONTS[0].key);
+  useEffect(loadFonts, []);
   const [body, setBody] = useState('');
   const [file, setFile] = useState<{ f: File; url: string; kind: 'image' | 'video'; seconds: number } | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -619,7 +655,7 @@ function Composer({ start, onClose, onPosted }: { start: 'text' | 'media'; onClo
     if (!a) return;
     a.style.height = 'auto';
     a.style.height = `${a.scrollHeight}px`;
-  }, [body, mode]);
+  }, [body, mode, font]);
 
   const choose = async (f: File | undefined) => {
     if (!f) {
@@ -655,6 +691,7 @@ function Composer({ start, onClose, onPosted }: { start: 'text' | 'media'; onClo
         media_url: url,
         body: text,
         bg: mode === 'text' ? bg : null,
+        font: mode === 'text' && font !== 'jakarta' ? font : null,
         duration: file?.kind === 'video' ? Math.round(file.seconds) : null,
       });
       onPosted(s);
@@ -675,7 +712,6 @@ function Composer({ start, onClose, onPosted }: { start: 'text' | 'media'; onClo
         <span className="cx-st-grow" />
         {mode === 'text' ? (
           <>
-            <button type="button" className="cx-st-dot" style={{ background: STATUS_BGS[(STATUS_BGS.indexOf(bg) + 1) % STATUS_BGS.length] }} onClick={() => setBg(STATUS_BGS[(STATUS_BGS.indexOf(bg) + 1) % STATUS_BGS.length])} aria-label="Change colour" />
             <button type="button" className="cx-icon-btn cx-icon-flat" onClick={() => pick.current?.click()} aria-label="Photo or video instead">
               <Icon name="camera" />
             </button>
@@ -701,7 +737,7 @@ function Composer({ start, onClose, onPosted }: { start: 'text' | 'media'; onClo
           <textarea
             ref={area}
             className={`cx-st-say cx-st-write${body.length < 60 ? ' is-big' : body.length > 200 ? ' is-small' : ''}`}
-            style={{ color: ink }}
+            style={{ color: ink, fontFamily: fontOf(font).css, '--fs': fontOf(font).size ?? 1 } as React.CSSProperties}
             value={body}
             onChange={(e) => setBody(e.target.value)}
             maxLength={700}
@@ -717,6 +753,27 @@ function Composer({ start, onClose, onPosted }: { start: 'text' | 'media'; onClo
           </button>
         )}
       </div>
+
+      {mode === 'text' && (
+        <div className="cx-st-tools" style={{ color: ink }}>
+          <div className="cx-st-fonts" role="group" aria-label="Font">
+            {STATUS_FONTS.map((f) => (
+              <button key={f.key} type="button" className={font === f.key ? 'is-on' : ''} style={{ fontFamily: f.css }} onClick={() => setFont(f.key)} aria-pressed={font === f.key} aria-label={`${f.name} font`}>
+                {f.name}
+              </button>
+            ))}
+          </div>
+          <div className="cx-st-colors" role="group" aria-label="Colour">
+            {STATUS_BGS.map((c) => (
+              <button key={c} type="button" className={bg === c ? 'is-on' : ''} style={{ background: c }} onClick={() => setBg(c)} aria-pressed={bg === c} aria-label={`Colour ${c}`} />
+            ))}
+            <label className={STATUS_BGS.includes(bg) ? 'cx-st-custom' : 'cx-st-custom is-on'} style={STATUS_BGS.includes(bg) ? undefined : { background: bg }} aria-label="Pick any colour">
+              <input type="color" value={bg} onChange={(e) => setBg(e.target.value)} />
+              {STATUS_BGS.includes(bg) && <Icon name="plus" size={16} />}
+            </label>
+          </div>
+        </div>
+      )}
 
       <footer className="cx-st-foot">
         {progress !== null && (

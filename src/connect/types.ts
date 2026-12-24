@@ -485,7 +485,7 @@ export interface ConnectApi {
 
   /** Status: the Grand Sensei's updates that disappear after 24 hours */
   listStatuses(): Promise<Status[]>;
-  postStatus(input: { kind: Status['kind']; media_url: string | null; body: string; bg: string | null; duration: number | null }): Promise<Status>;
+  postStatus(input: { kind: Status['kind']; media_url: string | null; body: string; bg: string | null; font: string | null; duration: number | null }): Promise<Status>;
   deleteStatus(id: string): Promise<void>;
   seeStatus(id: string): Promise<void>;
   likeStatus(id: string, on: boolean): Promise<void>;
@@ -505,6 +505,8 @@ export type Status = {
   body: string;
   /** text statuses: the background colour */
   bg: string | null;
+  /** text statuses: the font's key (see STATUS_FONTS) */
+  font?: string | null;
   /** videos: seconds */
   duration: number | null;
   created_at: string;

@@ -1614,7 +1614,13 @@ export function createLiveApi(url: string, anonKey: string, redirectTo: string):
     },
     async postStatus(input) {
       const me = await needUid();
-      const { data, error } = await sb.from('statuses').insert({ ...input, author_id: me }).select('*, author:profiles!statuses_author_id_fkey(*)').single();
+      let { data, error } = await sb.from('statuses').insert({ ...input, author_id: me }).select('*, author:profiles!statuses_author_id_fkey(*)').single();
+      if (error && /font/.test(error.message)) {
+        // database without fonts yet: post it in the default font
+        const { font, ...rest } = input;
+        void font;
+        ({ data, error } = await sb.from('statuses').insert({ ...rest, author_id: me }).select('*, author:profiles!statuses_author_id_fkey(*)').single());
+      }
       if (error && /statuses|schema cache/.test(error.message)) throw new Error('Status needs a database update: run status.sql in Supabase.');
       if (error?.message.includes('row-level security')) throw new Error('Only the Grand Sensei can post a status.');
       fail(error);

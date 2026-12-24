@@ -22,6 +22,8 @@ create table if not exists public.statuses (
   expires_at timestamptz not null default now() + interval '24 hours',
   check (kind = 'text' and char_length(btrim(body)) > 0 or kind <> 'text' and media_url is not null)
 );
+-- text statuses: the font
+alter table public.statuses add column if not exists font text check (font is null or font ~ '^[a-z]{2,12}$');
 create index if not exists statuses_expires_idx on public.statuses (expires_at);
 
 create table if not exists public.status_views (
