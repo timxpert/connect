@@ -651,7 +651,11 @@ export function readQuote(q: string | null | undefined): { name: string; text: s
   if (!q) return null;
   try {
     const v = JSON.parse(q) as { name?: string; text?: string; dm?: boolean; status?: QuoteStatus };
-    return v.text ? { name: v.name ?? 'Member', text: v.text, dm: v.dm, status: v.status } : null;
+    if (!v.text) return null;
+    // a call can't be replied to; older replies to one show its line, not its code
+    const call = v.text.startsWith('{') ? readCall(v.text) : null;
+    const text = call ? callLine(call, false) : v.text.startsWith('{"') ? 'Message' : v.text;
+    return { name: v.name ?? 'Member', text, dm: v.dm, status: v.status };
   } catch {
     return null;
   }
@@ -1495,7 +1499,7 @@ export function Chat({ id }: { id: string }) {
                 m={m}
                 mine={m.sender_id === me.id}
                 ready={m.sender_id === me.id || downloaded.has(m.id)}
-                onHold={(x) => !x.pending && !x.id.startsWith('tmp-') && setHeld(x)}
+                onHold={(x) => !x.pending && !x.id.startsWith('tmp-') && !x.deleted_at && setHeld(x)}
                 reactions={m.reactions}
                 onReact={(e) => react(m, e)}
                 content={
@@ -1513,11 +1517,15 @@ export function Chat({ id }: { id: string }) {
                   if (q.status) return { name: m.sender_id === me.id ? `${other.name} · Status` : 'Your status', text: q.text, status: q.status };
                   return { name: q.dm ? q.name : `${q.name} in the group`, text: q.text };
                 })()}
-                onReply={(x) => {
+                onReply={
+                  m.kind === 'call' || m.deleted_at
+                    ? undefined
+                    : (x) => {
                   const text = x.body || (x.kind === 'voice' ? 'Voice message' : x.kind === 'image' ? 'Photo' : x.kind === 'video' ? 'Video' : x.file_name || 'File');
                   setQuote(JSON.stringify({ name: x.sender_id === me.id ? 'You' : other.name, text: text.slice(0, 200), dm: true }));
                   window.setTimeout(() => box.current?.focus(), 50);
-                }}
+                }
+                }
               />
               )}
             </React.Fragment>

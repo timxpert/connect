@@ -752,7 +752,7 @@ function GroupChatInner() {
                     ) : undefined
                   }
                   onReply={
-                    canSend
+                    canSend && !m.deleted_at
                       ? (x) => {
                           setReplyTo(x as GroupMessage);
                           window.setTimeout(() => box.current?.focus(), 50);

@@ -11510,3 +11510,15 @@ html[data-cx-theme='dark'] .cx-msg.is-mine .cx-link {
 .cx-caption-link {
   cursor: pointer;
 }
+
+/* Messages can't be selected like a web page; hold a message to copy it */
+.cx-msg,
+.cx-msg *,
+.cx-callline,
+.cx-day,
+.cx-chat-head,
+.cx-inbox-row {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}

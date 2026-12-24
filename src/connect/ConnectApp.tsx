@@ -172,6 +172,21 @@ function Shell({ route }: { route: Route }) {
   const [menu, setMenu] = useState(false);
   const [sound, setSound] = useState(true);
   useEffect(() => setSound(soundOn()), []);
+  // Anything that fails without its own message gets a plain one, at most every few seconds
+  useEffect(() => {
+    let last = 0;
+    const said = (e: unknown) => {
+      const msg = e instanceof Error ? e.message : typeof e === 'string' ? e : '';
+      console.error('[connect]', e);
+      if (Date.now() - last < 4000 || /AbortError|NotAllowedError|play\(\)|ResizeObserver/i.test(`${msg} ${(e as Error)?.name ?? ''}`)) return;
+      last = Date.now();
+      if (!navigator.onLine || /fetch|network|load failed|timeout/i.test(msg)) toast('No connection. Check your internet and try again.');
+      else toast('Something went wrong. Try again.');
+    };
+    const onReject = (e: PromiseRejectionEvent) => said(e.reason);
+    window.addEventListener('unhandledrejection', onReject);
+    return () => window.removeEventListener('unhandledrejection', onReject);
+  }, [toast]);
   // Dark theme, chat colour and wallpaper (saved on this device)
   const look = useAppearance();
   useEffect(() => {
