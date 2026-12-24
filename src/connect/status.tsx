@@ -18,7 +18,7 @@ const OPEN = 'cx:status-open';
 const COMPOSE = 'cx:status-compose';
 const SHOW_MS = 6000;
 const MAX_SECONDS = 60;
-export const STATUS_BGS = ['#6d32e8', '#140a2e', '#c8ff3d', '#a77bff', '#e0245e', '#ff8a00', '#1d63d8', '#1e8449', '#ffffff'];
+export const STATUS_BGS = ['#6d32e8', '#6e257e', '#140a2e', '#c8ff3d', '#a77bff', '#e0245e', '#ff8a00', '#1d63d8', '#1e8449', '#ffffff'];
 export const STATUS_FONTS: { key: string; name: string; css: string; size?: number }[] = [
   { key: 'jakarta', name: 'Clean', css: "'Plus Jakarta Sans', system-ui, sans-serif" },
   { key: 'bebas', name: 'Bold', css: "'Bebas Neue', Impact, sans-serif", size: 1.35 },
@@ -130,23 +130,33 @@ function Ring({ items, size }: { items: Status[]; size: number }) {
   );
 }
 
-/** A small picture of one status, for the list */
-function Thumb({ s }: { s: Status }) {
-  if (s.kind === 'image' && s.media_url) return <img className="cx-st-thumb" src={s.media_url} alt="" />;
+/** A small round picture of one status */
+function Thumb({ s, size }: { s: Status; size: number }) {
+  const box = { width: size, height: size };
+  if (s.kind === 'image' && s.media_url) return <img className="cx-st-thumb" src={s.media_url} alt="" style={box} />;
   if (s.kind === 'video')
     return (
-      <span className="cx-st-thumb" style={{ background: '#140a2e', color: '#fff' }}>
-        <Icon name="play" size={18} />
+      <span className="cx-st-thumb" style={{ ...box, background: '#140a2e', color: '#fff' }}>
+        <Icon name="play" size={size * 0.36} />
       </span>
     );
+  const bg = s.bg || STATUS_BGS[0];
   return (
-    <span className="cx-st-thumb" style={{ background: s.bg || STATUS_BGS[0], color: inkOn(s.bg || STATUS_BGS[0]), fontFamily: fontOf(s.font).css }}>
-      {s.body.slice(0, 40)}
+    <span className="cx-st-thumb is-text" style={{ ...box, background: bg, color: inkOn(bg), fontFamily: fontOf(s.font).css, fontSize: Math.max(5, size * 0.11) }}>
+      <span>{s.body.slice(0, 90)}</span>
     </span>
   );
 }
 
-/** "Today, 10:42 am" / "Yesterday, 9:05 pm", like WhatsApp */
+/** "Just now", "52 minutes ago", "Today, 10:22 AM", like WhatsApp */
+function when(iso: string) {
+  const m = Math.floor((Date.now() - Date.parse(iso)) / 60000);
+  if (m < 1) return 'Just now';
+  if (m < 60) return `${m} ${m === 1 ? 'minute' : 'minutes'} ago`;
+  return clock(iso);
+}
+
+/** "Today, 10:42 AM" / "Yesterday, 9:05 PM" */
 function clock(iso: string) {
   const d = new Date(iso);
   const t = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -155,94 +165,151 @@ function clock(iso: string) {
   return d >= day ? `Today, ${t}` : `Yesterday, ${t}`;
 }
 
-const what = (s: Status) => s.body || (s.kind === 'image' ? 'Photo' : s.kind === 'video' ? 'Video' : '');
-
 /** The Status tab */
 export function StatusScreen() {
-  const { me, signedIn } = useConnect();
-  const { list } = useStatuses();
+  const { api, me, signedIn, ask, toast } = useConnect();
+  const { list, setList } = useStatuses();
+  const [menu, setMenu] = useState<string | null>(null);
+  const [seenBy, setSeenBy] = useState<Status | null>(null);
   useEffect(() => {
     if (list.some((s) => s.kind === 'text' && s.font && s.font !== 'jakarta')) loadFonts();
   }, [list]);
+  useEffect(() => {
+    if (!menu) return;
+    const off = () => setMenu(null);
+    window.addEventListener('click', off);
+    return () => window.removeEventListener('click', off);
+  }, [menu]);
+
   if (!me) {
     return (
       <div className="cx-col cx-st-page">
         <h1 className="cx-st-title">Status</h1>
-        <p className="cx-st-empty">{signedIn ? 'Set up your profile to see status updates.' : <><A path="/login">Sign in</A> to see the Grand Sensei’s status.</>}</p>
+        <p className="cx-st-empty">
+          {signedIn ? (
+            'Set up your profile to see status updates.'
+          ) : (
+            <>
+              <A path="/login">Sign in</A> to see the Grand Sensei’s status.
+            </>
+          )}
+        </p>
       </div>
     );
   }
-  const poster = me.is_sensei;
-  const shown = poster ? list.filter((s) => s.author_id === me.id) : list;
-  const last = shown[shown.length - 1];
-  const author = last?.author ?? me;
-  const fresh = shown.filter((s) => !s.seen);
 
+  // Members: one line for the Grand Sensei, like a contact on WhatsApp
+  if (!me.is_sensei) {
+    const last = list[list.length - 1];
+    return (
+      <div className="cx-col cx-st-page">
+        <h1 className="cx-st-title">Status</h1>
+        {last ? (
+          <button type="button" className="cx-st-who cx-st-contact" onClick={() => openStatus()}>
+            <span className="cx-st-face is-big">
+              <Ring items={list} size={64} />
+              <Thumb s={last} size={54} />
+            </span>
+            <span className="cx-st-text">
+              <b>
+                {last.author.name}
+                <SenseiBadge />
+              </b>
+              <small>{when(last.created_at)}</small>
+            </span>
+          </button>
+        ) : (
+          <p className="cx-st-empty">When the Grand Sensei posts a status, it shows here for 24 hours.</p>
+        )}
+      </div>
+    );
+  }
+
+  // The Grand Sensei: each status with its views, newest first
+  const mine = list.filter((s) => s.author_id === me.id);
+  const remove = async (s: Status) => {
+    const ok = await ask({ title: 'Delete this status?', body: 'Everyone stops seeing it now.', confirm: 'Delete', danger: true });
+    if (!ok) return;
+    try {
+      await api.deleteStatus(s.id);
+      setList((l) => l.filter((x) => x.id !== s.id));
+      toast('Status deleted');
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
   return (
     <div className="cx-col cx-st-page">
-      <h1 className="cx-st-title">Status</h1>
-
-      <section className="cx-st-row" aria-label={poster ? 'My status' : 'Grand Sensei'}>
-        <button type="button" className="cx-st-who" onClick={() => (shown.length ? openStatus() : poster ? openStatusComposer('media') : undefined)} disabled={!poster && !shown.length}>
-          <span className="cx-st-face">
-            {shown.length > 0 && <Ring items={shown} size={58} />}
-            <Avatar p={author} size={shown.length ? 48 : 52} />
-            {poster && !shown.length && (
-              <span className="cx-st-plus" aria-hidden="true">
-                <Icon name="plus" size={14} />
-              </span>
-            )}
+      <h1 className="cx-st-title">My status</h1>
+      {mine.length === 0 ? (
+        <button type="button" className="cx-st-who cx-st-contact" onClick={() => openStatusComposer('media')}>
+          <span className="cx-st-face is-big">
+            <Avatar p={me} size={54} />
+            <span className="cx-st-plus" aria-hidden="true">
+              <Icon name="plus" size={14} />
+            </span>
           </span>
           <span className="cx-st-text">
-            <b>
-              {poster ? 'My status' : author.is_sensei ? author.name : 'Grand Sensei'}
-              {!poster && <SenseiBadge />}
-            </b>
-            <small>
-              {poster
-                ? shown.length
-                  ? `${shown.length} ${shown.length === 1 ? 'update' : 'updates'} · ${timeAgo(last!.created_at)}`
-                  : 'Add a status'
-                : shown.length
-                  ? fresh.length
-                    ? `${fresh.length} new · ${timeAgo(last!.created_at)}`
-                    : `Seen · ${timeAgo(last!.created_at)}`
-                  : 'No status right now'}
-            </small>
+            <b>Add a status</b>
+            <small>It disappears after 24 hours</small>
           </span>
         </button>
-        {poster && (
-          <span className="cx-st-add">
-            <button type="button" className="cx-icon-btn" onClick={() => openStatusComposer('text')} aria-label="Write a text status">
-              <Icon name="pen" size={20} />
-            </button>
-            <button type="button" className="cx-icon-btn" onClick={() => openStatusComposer('media')} aria-label="Add a photo or video status">
-              <Icon name="camera" size={20} />
-            </button>
-          </span>
-        )}
-      </section>
-
-      {shown.length > 0 && (
-        <ol className="cx-st-list">
-          {shown.map((s, n) => (
+      ) : (
+        <ol className="cx-st-my">
+          {[...mine].reverse().map((s) => (
             <li key={s.id}>
-              <button type="button" onClick={() => openStatus(n)}>
-                <Thumb s={s} />
-                <span className="cx-st-line">
-                  <b className={s.seen ? '' : 'is-new'}>{what(s) || 'Status'}</b>
-                  <small>
-                    {timeAgo(s.created_at)}
-                    {poster && ` · ${s.views ? `Seen by ${s.views}` : 'No views yet'}`}
-                    {poster && s.last_view && ` · last seen ${clock(s.last_view).replace('Today, ', '')}`}
-                  </small>
+              <button type="button" className="cx-st-open" onClick={() => openStatus(mine.indexOf(s))}>
+                <Thumb s={s} size={52} />
+                <span className="cx-st-text">
+                  <b>
+                    {s.views ?? 0} {s.views === 1 ? 'view' : 'views'}
+                    {(s.likes ?? 0) > 0 && (
+                      <>
+                        <span className="cx-st-sep">·</span>
+                        <span className="cx-st-heart" aria-label={`${s.likes} ${s.likes === 1 ? 'like' : 'likes'}`}>
+                          <Icon name="heart" size={18} filled />
+                        </span>
+                      </>
+                    )}
+                  </b>
+                  <small>{when(s.created_at)}</small>
                 </span>
               </button>
+              <button
+                type="button"
+                className="cx-icon-btn cx-icon-flat cx-st-more"
+                aria-label="More"
+                aria-expanded={menu === s.id}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenu(menu === s.id ? null : s.id);
+                }}
+              >
+                <Icon name="more" />
+              </button>
+              {menu === s.id && (
+                <div className="cx-st-menu" role="menu">
+                  <button type="button" role="menuitem" onClick={() => setSeenBy(s)}>
+                    Seen by
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => remove(s)}>
+                    Delete
+                  </button>
+                </div>
+              )}
             </li>
           ))}
         </ol>
       )}
-      {!poster && !shown.length && <p className="cx-st-empty">When the Grand Sensei posts a status, it shows here for 24 hours.</p>}
+      <div className="cx-st-fabs">
+        <button type="button" className="cx-st-fab is-small" onClick={() => openStatusComposer('text')} aria-label="Write a text status">
+          <Icon name="pen" size={20} />
+        </button>
+        <button type="button" className="cx-st-fab" onClick={() => openStatusComposer('media')} aria-label="Add a photo or video status">
+          <Icon name="camera" size={24} />
+        </button>
+      </div>
+      {seenBy && <Viewers s={seenBy} onClose={() => setSeenBy(null)} />}
     </div>
   );
 }

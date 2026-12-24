@@ -217,6 +217,64 @@ const PATHS = {
 };
 export type IconName = keyof typeof PATHS;
 
+/* The bottom bar: rounded outline icons, filled when that tab is open */
+const NAV = {
+  home: {
+    off: <path d="M3.8 10.4 12 3.8l8.2 6.6v8.8c0 .9-.7 1.6-1.6 1.6H15v-5.2a3 3 0 0 0-6 0v5.2H5.4c-.9 0-1.6-.7-1.6-1.6z" />,
+    on: <path fillRule="evenodd" d="M3.8 10.4 12 3.8l8.2 6.6v8.8c0 .9-.7 1.6-1.6 1.6H5.4c-.9 0-1.6-.7-1.6-1.6zM10 20.8v-4.6a2 2 0 0 1 4 0v4.6z" fill="currentColor" />,
+  },
+  learn: {
+    off: <path d="M12 6.8C10.1 5.3 7.6 4.6 4 4.6v13.6c3.6 0 6.1.7 8 2.2 1.9-1.5 4.4-2.2 8-2.2V4.6c-3.6 0-6.1.7-8 2.2zM12 6.8v13.6" />,
+    on: (
+      <>
+        <path d="M11.1 6.2C9.3 5 6.9 4.5 3.8 4.5c-.6 0-1 .4-1 1v12.6c0 .6.4 1 1 1 3.1 0 5.4.5 7.3 1.6z" fill="currentColor" stroke="none" />
+        <path d="M12.9 6.2c1.8-1.2 4.2-1.7 7.3-1.7.6 0 1 .4 1 1v12.6c0 .6-.4 1-1 1-3.1 0-5.4.5-7.3 1.6z" fill="currentColor" stroke="none" />
+      </>
+    ),
+  },
+  members: {
+    off: (
+      <>
+        <circle cx="9" cy="8" r="3.4" />
+        <path d="M2.8 19.6c.5-3.4 3-5.5 6.2-5.5s5.7 2.1 6.2 5.5zM15.6 4.9a3.4 3.4 0 0 1 0 6.3M18 14.3c1.8.8 3 2.6 3.3 5.3" />
+      </>
+    ),
+    on: (
+      <>
+        <circle cx="9" cy="8" r="3.6" fill="currentColor" stroke="none" />
+        <path d="M2.6 19.4c.4-3.6 3-5.9 6.4-5.9s6 2.3 6.4 5.9c.1.6-.4 1.1-1 1.1H3.6c-.6 0-1.1-.5-1-1.1z" fill="currentColor" stroke="none" />
+        <path d="M15.6 4.9a3.4 3.4 0 0 1 0 6.3M18 14.3c1.8.8 3 2.6 3.3 5.3" />
+      </>
+    ),
+  },
+  status: {
+    off: (
+      <>
+        <path d="M12 3.2a8.8 8.8 0 0 1 8.8 8.8M20.1 15.6a8.8 8.8 0 0 1-4.5 4.5M12 20.8A8.8 8.8 0 0 1 3.2 12M3.9 8.4a8.8 8.8 0 0 1 4.5-4.5" />
+        <circle cx="12" cy="12" r="3.6" />
+      </>
+    ),
+    on: (
+      <>
+        <circle cx="12" cy="12" r="8.8" />
+        <circle cx="12" cy="12" r="4.4" fill="currentColor" stroke="none" />
+      </>
+    ),
+  },
+  chat: {
+    off: <path d="M12 3.6c-4.8 0-8.6 3.4-8.6 7.6 0 2.3 1.1 4.3 2.9 5.7l-.8 3.6 3.9-1.9c.8.2 1.7.3 2.6.3 4.8 0 8.6-3.4 8.6-7.7S16.8 3.6 12 3.6z" />,
+    on: <path d="M12 3.6c-4.8 0-8.6 3.4-8.6 7.6 0 2.3 1.1 4.3 2.9 5.7l-.8 3.6 3.9-1.9c.8.2 1.7.3 2.6.3 4.8 0 8.6-3.4 8.6-7.7S16.8 3.6 12 3.6z" fill="currentColor" />,
+  },
+};
+export type NavIconName = keyof typeof NAV;
+export function NavIcon({ name, on = false, size = 24 }: { name: NavIconName; on?: boolean; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {on ? NAV[name].on : NAV[name].off}
+    </svg>
+  );
+}
+
 export function Icon({ name, size = 22, filled = false }: { name: IconName; size?: number; filled?: boolean }) {
   return (
     <svg

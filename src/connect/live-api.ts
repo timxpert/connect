@@ -1611,7 +1611,7 @@ export function createLiveApi(url: string, anonKey: string, redirectTo: string):
           ...(own
             ? (() => {
                 const seen = views.filter((x) => x.status_id === r.id && x.user_id !== me);
-                return { views: seen.length, last_view: seen.reduce<string | null>((a, x) => (!a || x.seen_at > a ? x.seen_at : a), null) };
+                return { views: seen.length, likes: seen.filter((x) => x.liked).length, last_view: seen.reduce<string | null>((a, x) => (!a || x.seen_at > a ? x.seen_at : a), null) };
               })()
             : {}),
         };

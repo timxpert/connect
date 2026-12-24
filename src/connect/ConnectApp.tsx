@@ -18,7 +18,7 @@ import { peek, withCache } from './cache';
 import { useDragToClose } from './drag';
 import { navigate, to, useRoute, type Route } from './router';
 import type { AlertLevel, ConnectApi, Profile } from './types';
-import { A, Avatar, Icon, Loading } from './ui';
+import { A, Avatar, Icon, Loading, NavIcon } from './ui';
 import { Feed, PostScreen, ProfileScreen, Students } from './screens-browse';
 import { Login, Settings, Welcome } from './screens-me';
 import { Chat, Inbox } from './chat';
@@ -93,13 +93,13 @@ class ScreenGuard extends React.Component<{ children: React.ReactNode }, { error
 }
 
 const TABS = [
-  { path: '/', label: 'Feed', icon: 'home' as const, match: ['feed', 'post'] },
-  { path: '/learn', label: 'Learn', icon: 'learn' as const, match: ['learn', 'lesson', 'lesson-edit', 'assignment', 'live-rec'] },
-  { path: '/students', label: 'Members', icon: 'people' as const, match: ['students', 'profile', 'challenge'] },
+  { path: '/', label: 'Feed', icon: 'home' as const, nav: 'home' as const, match: ['feed', 'post'] },
+  { path: '/learn', label: 'Learn', icon: 'learn' as const, nav: 'learn' as const, match: ['learn', 'lesson', 'lesson-edit', 'assignment', 'live-rec'] },
+  { path: '/students', label: 'Members', icon: 'people' as const, nav: 'members' as const, match: ['students', 'profile', 'challenge'] },
   // On phones Connections lives in the account menu, to keep the bottom bar to five
-  { path: '/connections', label: 'Connections', icon: 'link2' as const, match: ['connections'], desktopOnly: true },
-  { path: '/status', label: 'Status', icon: 'status' as const, match: ['status'] },
-  { path: '/messages', label: 'Messages', icon: 'chat' as const, match: ['messages', 'chat', 'group', 'group-info'] },
+  { path: '/connections', label: 'Connections', icon: 'link2' as const, nav: 'members' as const, match: ['connections'], desktopOnly: true },
+  { path: '/status', label: 'Status', icon: 'status' as const, nav: 'status' as const, match: ['status'] },
+  { path: '/messages', label: 'Messages', icon: 'chat' as const, nav: 'chat' as const, match: ['messages', 'chat', 'group', 'group-info'] },
 ];
 
 /** Unread notifications and waiting connection requests, refreshed every 30 seconds */
@@ -646,7 +646,7 @@ function Shell({ route }: { route: Route }) {
             )}
             <A path={t.path} className={t.match.includes(route.name) ? 'is-on' : ''} aria-current={t.match.includes(route.name) ? 'page' : undefined}>
               <span className="cx-tab-ico">
-                <Icon name={t.icon} />
+                <NavIcon name={t.nav} on={t.match.includes(route.name)} />
                 {t.path === '/connections' && <Dot n={counts.requests} />}
                 {t.path === '/messages' && <Dot n={counts.messages} />}
                 {t.path === '/status' && <Dot n={unseenStatus} />}
