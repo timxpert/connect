@@ -1,5 +1,6 @@
 'use client';
 
+import { useShown } from './shown';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnect } from './context';
 import { navigate } from './router';
@@ -2080,6 +2081,12 @@ export function Inbox() {
       window.clearInterval(t);
     };
   }, [api, me]);
+  // back on this tab: fetch the newest chats quietly
+  const shown = useShown();
+  useEffect(() => {
+    if (shown && me) api.listConversations().then(setList).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown]);
 
   if (!signedIn) return <Empty title="Sign in to see your messages" />;
   if (me === undefined || (me && list === null)) return <Loading label="Loading messages" />;

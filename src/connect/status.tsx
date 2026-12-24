@@ -8,6 +8,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useConnect } from './context';
 import { peek } from './cache';
+import { useShown } from './shown';
 import { timeAgo } from './media';
 import { videoSeconds, compressVideo } from './compress';
 import { A, Avatar, Icon, SenseiBadge } from './ui';
@@ -168,7 +169,11 @@ function clock(iso: string) {
 /** The Status tab */
 export function StatusScreen() {
   const { api, me, signedIn, ask, toast } = useConnect();
-  const { list, setList } = useStatuses();
+  const { list, setList, load } = useStatuses();
+  const shown = useShown();
+  useEffect(() => {
+    if (shown) load();
+  }, [shown, load]);
   const [menu, setMenu] = useState<string | null>(null);
   const [seenBy, setSeenBy] = useState<Status | null>(null);
   useEffect(() => {

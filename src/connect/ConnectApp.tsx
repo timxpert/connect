@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ConnectProvider, isMember, useConnect } from './context';
 import { Composer, openComposer } from './compose';
 import { onVisitorChange, visitorChosen } from './visitor';
@@ -10,6 +10,7 @@ import { startPresence } from './presence';
 import { TopBars } from './topbars';
 import { StatusLayer, StatusScreen, useUnseenStatus } from './status';
 import { holdVideos } from './youtube';
+import { ShownContext } from './shown';
 import { keyboardOver, useKeyboardOverlay } from './keyboard';
 import { guardDevice } from './device';
 import { CHAT_COLORS, useAppearance } from './appearance';
@@ -96,6 +97,9 @@ class ScreenGuard extends React.Component<{ children: React.ReactNode }, { error
     );
   }
 }
+
+const KEEP = ['feed', 'learn', 'status', 'messages'] as const;
+type Kept = (typeof KEEP)[number];
 
 const TABS = [
   { path: '/', label: 'Feed', icon: 'home' as const, nav: 'home' as const, match: ['feed', 'post'] },
@@ -453,6 +457,32 @@ function Shell({ route }: { route: Route }) {
     if (route.name === 'new' && member) openComposer();
   }, [route, member]);
 
+  // Feed, Learn, Status and Messages stay open once visited, so tabs switch instantly
+  const keepName = authKnown && !welcome && member && (KEEP as readonly string[]).includes(route.name) ? (route.name as Kept) : null;
+  const [kept, setKept] = useState<Kept[]>([]);
+  const shownCount = useRef<Record<string, number>>({});
+  const [, bump] = useState(0);
+  useEffect(() => {
+    if (!keepName) return;
+    if (kept.includes(keepName)) {
+      shownCount.current[keepName] = (shownCount.current[keepName] ?? 0) + 1;
+      bump((n) => n + 1);
+    } else setKept((k) => [...k, keepName]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keepName]);
+  useEffect(() => {
+    if (!member || !authKnown || welcome) {
+      setKept([]);
+      return;
+    }
+    // a moment after Connect opens, the other tabs get ready in the background,
+    // so even the first tap on them opens at once
+    const t = window.setTimeout(() => setKept((k) => [...k, ...KEEP.filter((n) => !k.includes(n))]), 1500);
+    return () => window.clearTimeout(t);
+  }, [member, authKnown, welcome]);
+  const tabs = keepName ? (kept.includes(keepName) ? kept : [...kept, keepName]) : kept;
+  const tabScreen = (n: Kept) => (n === 'feed' ? <Feed /> : n === 'learn' ? <Learn /> : n === 'status' ? <StatusScreen /> : <Inbox />);
+
   const screen = useMemo(() => {
     if (!authKnown) return <Loading />;
     if (welcome) return <Welcome />;
@@ -653,7 +683,14 @@ function Shell({ route }: { route: Route }) {
       )}
 
       <main className="cx-main" id="main">
-        <ScreenGuard key={JSON.stringify(route)}>{screen}</ScreenGuard>
+        {tabs.map((n) => (
+          <div key={n} className="cx-kept" hidden={n !== keepName}>
+            <ShownContext.Provider value={shownCount.current[n] ?? 0}>
+              <ScreenGuard>{tabScreen(n)}</ScreenGuard>
+            </ShownContext.Provider>
+          </div>
+        ))}
+        {!keepName && <ScreenGuard key={JSON.stringify(route)}>{screen}</ScreenGuard>}
       </main>
 
       {member && !welcome && (

@@ -4,6 +4,7 @@
    next. Videos are Google Drive files shown in Drive's player, with its
    pop-out button covered and the student's name over the picture. */
 
+import { useShown } from './shown';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useConnect } from './context';
 import { peek } from './cache';
@@ -98,6 +99,11 @@ function useLessons() {
       live = false;
     };
   }, [api, me?.id, attempt]);
+  // back on the Learn tab: fetch progress quietly (the list stays on screen)
+  const shown = useShown();
+  useEffect(() => {
+    if (shown) setAttempt((n) => n + 1);
+  }, [shown]);
   // still failing: try again when the connection comes back or Connect is opened again
   useEffect(() => {
     if (!error) return;

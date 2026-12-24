@@ -11537,3 +11537,6 @@ html[data-cx-theme='dark'] .cx-msg.is-mine .cx-link {
   min-width: 0;
   box-sizing: border-box;
 }
+.cx-kept[hidden] {
+  display: none !important;
+}

@@ -5,6 +5,7 @@ import { isMember, useConnect } from './context';
 import { openComposer, POST_DONE, POST_FAIL, POST_PROGRESS, POST_START, type PostingDetail } from './compose';
 import { navigate } from './router';
 import { withLinks } from './format';
+import { useShown } from './shown';
 import { play } from './sounds';
 import { timeAgo } from './media';
 import { profileLinks } from './links';
@@ -36,6 +37,12 @@ export function Feed() {
       live = false;
     };
   }, [api, tab]);
+  // back on this tab: fetch new posts quietly
+  const shown = useShown();
+  useEffect(() => {
+    if (shown) api.listPosts({ feed: tab }).then(setPosts).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown]);
 
   const canShare = me?.is_student || me?.is_sensei;
 
