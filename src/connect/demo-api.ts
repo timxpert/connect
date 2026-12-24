@@ -3,7 +3,7 @@
    be clicked through before Supabase is connected. Every sample profile is
    flagged `sample: true` and the UI labels it. Nothing here is real. */
 
-import type { Assignment, BriefItem, Challenge, ChallengeEntry, Comment, ConnectApi, GroupMessage, ConnectionStatus, Conversation, Lesson, LessonInput, LessonWork, LiveRecording, Message, Notice, Post, Profile } from './types';
+import type { Assignment, BriefItem, Challenge, ChallengeEntry, Comment, ConnectApi, GroupMessage, ConnectionStatus, Conversation, Lesson, LessonInput, LessonWork, LiveRecording, Message, Notice, Post, Profile, Status, StatusViewer } from './types';
 
 const now = Date.now();
 const ago = (h: number) => new Date(now - h * 3600_000).toISOString();
@@ -177,6 +177,16 @@ const og = (gid: string) => {
 const briefItems: Record<number, BriefItem[]> = { 1: [{ kind: 'link', url: 'https://drive.google.com/drive/folders/1jXKdtmyNal7aSampleFolderId', name: '' }] };
 const briefs: Record<number, string> = { 1: 'Sample brief: animate a 5-second logo reveal using what you learned in phase 1.' };
 
+type DemoStatus = Omit<Status, 'author' | 'seen' | 'liked' | 'reaction' | 'views'>;
+let statuses: DemoStatus[] = [
+  { id: 'st1', author_id: 'g1', kind: 'text', media_url: null, body: 'Sample status: live class tonight at 8pm. Bring one animation you’re stuck on.', bg: '#6d32e8', duration: null, created_at: ago(5), expires_at: new Date(Date.now() + 19 * 3600e3).toISOString() },
+  { id: 'st2', author_id: 'g1', kind: 'image', media_url: art('#140a2e', '#a77bff', '#c8ff3d', 60), body: 'Sample status: this week’s brief', bg: null, duration: null, created_at: ago(2), expires_at: new Date(Date.now() + 22 * 3600e3).toISOString() },
+];
+const statusViews = new Map<string, { seen_at: string; liked: boolean; reaction: string | null }>([
+  ['st1:s2', { seen_at: ago(4), liked: true, reaction: '🔥' }],
+  ['st1:s4', { seen_at: ago(3), liked: false, reaction: null }],
+]);
+
 function outline(): Lesson[] {
   const me = current ? who(current) : null;
   const team = Boolean(me && (me.is_sensei || me.is_moderator));
@@ -213,7 +223,7 @@ export function createDemoApi(): ConnectApi {
     }
     return n;
   };
-  return {
+  const api: ConnectApi = {
     mode: 'demo',
     session: () => wait(current ? { userId: current, email: `${who(current).handle}@example.com` } : null),
     onAuthChange(cb) {
@@ -566,6 +576,56 @@ export function createDemoApi(): ConnectApi {
     },
     isBlocked: (id) => wait(Boolean(current && blocks.has(`${current}:${id}`))),
 
+    async listStatuses() {
+      if (!current) return wait([]);
+      const now = Date.now();
+      statuses = statuses.filter((x) => Date.parse(x.expires_at) > now);
+      return wait(
+        statuses.map((x) => {
+          const v = statusViews.get(`${x.id}:${current}`);
+          const own = x.author_id === current;
+          return { ...x, author: who(x.author_id), seen: own || Boolean(v), liked: Boolean(v?.liked), reaction: v?.reaction ?? null, ...(own ? { views: [...statusViews.keys()].filter((k) => k.startsWith(`${x.id}:`)).length } : {}) };
+        }),
+      );
+    },
+    async postStatus(input) {
+      const me = who(needMe());
+      if (!me.is_sensei) throw new Error('Only the Grand Sensei can post a status.');
+      const x: DemoStatus = { id: `st${Date.now()}`, author_id: me.id, ...input, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 24 * 3600e3).toISOString() };
+      statuses.push(x);
+      return wait({ ...x, author: me, seen: true, liked: false, reaction: null, views: 0 });
+    },
+    async deleteStatus(id) {
+      statuses = statuses.filter((x) => x.id !== id);
+    },
+    async seeStatus(id) {
+      if (!current) return;
+      const k = `${id}:${current}`;
+      if (!statusViews.has(k)) statusViews.set(k, { seen_at: new Date().toISOString(), liked: false, reaction: null });
+    },
+    async likeStatus(id, on) {
+      const k = `${id}:${needMe()}`;
+      const v = statusViews.get(k) ?? { seen_at: new Date().toISOString(), liked: false, reaction: null };
+      statusViews.set(k, { ...v, liked: on });
+    },
+    async reactStatus(id, emoji) {
+      const k = `${id}:${needMe()}`;
+      const v = statusViews.get(k) ?? { seen_at: new Date().toISOString(), liked: false, reaction: null };
+      statusViews.set(k, { ...v, reaction: emoji });
+    },
+    async statusViewers(id) {
+      const out: StatusViewer[] = [];
+      for (const [k, v] of statusViews) {
+        const [sid, u] = k.split(':');
+        if (sid === id && u !== current) out.push({ user: who(u), ...v });
+      }
+      return wait(out.sort((a, b) => b.seen_at.localeCompare(a.seen_at)));
+    },
+    async replyStatus(st, body) {
+      const cid = await api.openConversation(st.author_id);
+      const text = st.body || (st.kind === 'image' ? 'Photo' : st.kind === 'video' ? 'Video' : 'Status');
+      await api.sendMessage(cid, body, JSON.stringify({ name: 'Status', text: text.slice(0, 200), dm: true, status: { kind: st.kind, img: st.kind === 'image' ? st.media_url : null, bg: st.bg } }));
+    },
     listLessons: () => wait(outline()),
     async groupInfo(gid) {
       if (gid) {
@@ -1008,4 +1068,5 @@ export function createDemoApi(): ConnectApi {
       [same[i].position, same[j].position] = [same[j].position, same[i].position];
     },
   };
+  return api;
 }

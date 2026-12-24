@@ -201,6 +201,12 @@ const PATHS = {
   learn: <path d="M2.5 9 12 4.5 21.5 9 12 13.5zM6.5 11v4.5c0 1.6 2.5 3 5.5 3s5.5-1.4 5.5-3V11M21.5 9v5" />,
   lock: <path d="M7.5 11V8a4.5 4.5 0 0 1 9 0v3M5.5 11h13v9.5h-13z" />,
   up: <path d="m6 15 6-6 6 6" />,
+  eye: (
+    <>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
   down: <path d="m6 9 6 6 6-6" />,
 };
 export type IconName = keyof typeof PATHS;

@@ -28,6 +28,11 @@ const CACHED = new Set<keyof ConnectApi>([
 // Reads that must always be fresh (polling, auth)
 const LIVE = new Set<keyof ConnectApi>([
   'session',
+  'listStatuses',
+  'statusViewers',
+  'seeStatus',
+  'likeStatus',
+  'reactStatus',
   'lessonWorkOpen',
   'myLessonWork',
   'lessonWorkAll',
@@ -82,8 +87,8 @@ const TTL = 45_000;
    so reopening Connect shows the last screen at once. Public things (posts, members,
    profiles, your own profile) are kept on this device between visits;
    private things (chats) only while the app is open. */
-const KEEP = new Set<string>(['myGroups', 'listLessons', 'listPosts', 'listStudents', 'getProfile', 'counts', 'getPost', 'me', 'groupPreview', 'groupInfo']);
-const LAST_TOO = new Set<string>(['listPins', 'groupLastRead', 'listChallenges', 'challengeStats', 'listProjects', 'myAssignments', 'groupMembers', 'myGroups', 'groupPreview', 'listGroupMessages', 'groupInfo', 'getLesson', 'listRequests', 'listConversations', 'listMessages', 'listConnections', 'listNotices', 'listSaved', 'getConversation', 'connectionStatus', 'isBlocked']);
+const KEEP = new Set<string>(['listStatuses', 'myGroups', 'listLessons', 'listPosts', 'listStudents', 'getProfile', 'counts', 'getPost', 'me', 'groupPreview', 'groupInfo']);
+const LAST_TOO = new Set<string>(['listStatuses', 'listPins', 'groupLastRead', 'listChallenges', 'challengeStats', 'listProjects', 'myAssignments', 'groupMembers', 'myGroups', 'groupPreview', 'listGroupMessages', 'groupInfo', 'getLesson', 'listRequests', 'listConversations', 'listMessages', 'listConnections', 'listNotices', 'listSaved', 'getConversation', 'connectionStatus', 'isBlocked']);
 const SAVE_KEY = 'cx-last-v1';
 const TRIM = new Set<string>(['listMessages', 'listGroupMessages']);
 const last = new Map<string, unknown>();

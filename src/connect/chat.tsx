@@ -646,11 +646,12 @@ export async function makeThumb(file: File, kind: Attachment['kind']): Promise<s
 }
 
 /** A private reply's quote: {name, text} from the group */
-export function readQuote(q: string | null | undefined): { name: string; text: string; dm?: boolean } | null {
+export type QuoteStatus = { kind: 'image' | 'video' | 'text'; img?: string | null; bg?: string | null };
+export function readQuote(q: string | null | undefined): { name: string; text: string; dm?: boolean; status?: QuoteStatus } | null {
   if (!q) return null;
   try {
-    const v = JSON.parse(q) as { name?: string; text?: string; dm?: boolean };
-    return v.text ? { name: v.name ?? 'Member', text: v.text, dm: v.dm } : null;
+    const v = JSON.parse(q) as { name?: string; text?: string; dm?: boolean; status?: QuoteStatus };
+    return v.text ? { name: v.name ?? 'Member', text: v.text, dm: v.dm, status: v.status } : null;
   } catch {
     return null;
   }
@@ -710,7 +711,7 @@ function BubbleView({
   /** Group chats: who sent it (shown above other people's messages) */
   who?: { name: string; badge?: React.ReactNode } | null;
   /** The message this one replies to */
-  quote?: { name: string; text: string; onClick?: () => void } | null;
+  quote?: { name: string; text: string; onClick?: () => void; status?: QuoteStatus } | null;
   reactions?: { emoji: string; count: number; mine: boolean }[];
   onReact?: (emoji: string) => void;
   noTicks?: boolean;
@@ -842,9 +843,19 @@ function BubbleView({
         </span>
       )}
       {quote && (
-        <button type="button" className="cx-msg-quote" onClick={quote.onClick}>
-          <b>{quote.name}</b>
-          <span>{quote.text}</span>
+        <button type="button" className={quote.status ? 'cx-msg-quote is-status' : 'cx-msg-quote'} onClick={quote.onClick}>
+          <span className="cx-msg-quote-words">
+            <b>{quote.name}</b>
+            <span>{quote.text}</span>
+          </span>
+          {quote.status &&
+            (quote.status.img ? (
+              <img className="cx-msg-quote-st" src={quote.status.img} alt="" />
+            ) : (
+              <span className="cx-msg-quote-st" style={{ background: quote.status.kind === 'video' ? '#140a2e' : quote.status.bg || '#6d32e8', color: quote.status.bg === '#c8ff3d' ? '#000' : '#fff' }}>
+                {quote.status.kind === 'video' ? <Icon name="play" size={14} /> : 'Aa'}
+              </span>
+            ))}
         </button>
       )}
       {kind === 'voice' && <Voice id={m.id} src={m.media_url} duration={m.duration} who={mine ? 'You' : ((m as { sender?: { name?: string } }).sender?.name ?? '')} onFirstPlay={!mine && onPlayed ? () => onPlayed(m) : undefined} />}
@@ -1497,7 +1508,12 @@ export function Chat({ id }: { id: string }) {
                 onRetry={retry}
                 onDownload={download}
                 onOpen={(x) => (x.kind === 'file' ? openFile(x, toast) : setViewing(x))}
-                quote={readQuote(m.quote) ? { name: readQuote(m.quote)!.dm ? readQuote(m.quote)!.name : `${readQuote(m.quote)!.name} in the group`, text: readQuote(m.quote)!.text } : null}
+                quote={(() => {
+                  const q = readQuote(m.quote);
+                  if (!q) return null;
+                  if (q.status) return { name: m.sender_id === me.id ? `${other.name} · Status` : 'Your status', text: q.text, status: q.status };
+                  return { name: q.dm ? q.name : `${q.name} in the group`, text: q.text };
+                })()}
                 onReply={(x) => {
                   const text = x.body || (x.kind === 'voice' ? 'Voice message' : x.kind === 'image' ? 'Photo' : x.kind === 'video' ? 'Video' : x.file_name || 'File');
                   setQuote(JSON.stringify({ name: x.sender_id === me.id ? 'You' : other.name, text: text.slice(0, 200), dm: true }));

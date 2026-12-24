@@ -482,7 +482,42 @@ export interface ConnectApi {
   report(target: 'post' | 'comment' | 'profile' | 'message', id: string, reason: string): Promise<void>;
   setBlock(userId: string, on: boolean): Promise<void>;
   isBlocked(userId: string): Promise<boolean>;
+
+  /** Status: the Grand Sensei's updates that disappear after 24 hours */
+  listStatuses(): Promise<Status[]>;
+  postStatus(input: { kind: Status['kind']; media_url: string | null; body: string; bg: string | null; duration: number | null }): Promise<Status>;
+  deleteStatus(id: string): Promise<void>;
+  seeStatus(id: string): Promise<void>;
+  likeStatus(id: string, on: boolean): Promise<void>;
+  /** null takes the reaction away */
+  reactStatus(id: string, emoji: string | null): Promise<void>;
+  /** The poster only: who saw it, liked it or reacted */
+  statusViewers(id: string): Promise<StatusViewer[]>;
+  /** A private message to the poster, quoting the status */
+  replyStatus(s: Status, body: string): Promise<void>;
 }
+
+export type Status = {
+  id: string;
+  author_id: string;
+  kind: 'image' | 'video' | 'text';
+  media_url: string | null;
+  body: string;
+  /** text statuses: the background colour */
+  bg: string | null;
+  /** videos: seconds */
+  duration: number | null;
+  created_at: string;
+  expires_at: string;
+  author: Profile;
+  seen: boolean;
+  liked: boolean;
+  reaction: string | null;
+  /** the poster only */
+  views?: number;
+};
+
+export type StatusViewer = { user: Profile; seen_at: string; liked: boolean; reaction: string | null };
 
 /** The skills people can pick on their profile and filter by in the directory */
 export const SKILLS = [

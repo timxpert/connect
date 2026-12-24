@@ -8,7 +8,7 @@ import { markPushOn, pushSubscription } from './alerts';
 import { plainText } from './format';
 import { specialLine } from './special';
 import { to } from './router';
-import type { CallSignal, TypingSignal, Assignment, BriefItem, Challenge, ChallengeEntry, ChallengeStat, Comment, ConnectApi, ConnectionStatus, Conversation, DeviceRow, GroupInfo, GroupMessage, Lesson, LessonWork, LiveRecording, Message, Notice, PhaseRequest, Post, Profile, ProfileInput, StudentFilter } from './types';
+import type { CallSignal, TypingSignal, Assignment, BriefItem, Challenge, ChallengeEntry, ChallengeStat, Comment, ConnectApi, ConnectionStatus, Conversation, DeviceRow, GroupInfo, GroupMessage, Lesson, LessonWork, LiveRecording, Message, Notice, PhaseRequest, Post, Profile, ProfileInput, Status, StatusViewer, StudentFilter } from './types';
 
 /** Shown when the database is missing the chat changes */
 const NEEDS_UPDATE = 'Voice notes and files need the latest database update. Run supabase/update-all.sql in Supabase, then try again.';
@@ -1584,6 +1584,73 @@ export function createLiveApi(url: string, anonKey: string, redirectTo: string):
         ? await sb.from('blocks').upsert({ blocker_id: me, blocked_id: userId })
         : await sb.from('blocks').delete().eq('blocker_id', me).eq('blocked_id', userId);
       fail(error);
+    },
+    async listStatuses() {
+      const me = await uid();
+      if (!me) return [];
+      const { data, error } = await sb
+        .from('statuses')
+        .select('*, author:profiles!statuses_author_id_fkey(*)')
+        .gt('expires_at', new Date().toISOString())
+        .order('created_at');
+      if (error && /statuses|schema cache/.test(error.message)) return [];
+      fail(error);
+      const rows = (data ?? []) as unknown as Status[];
+      if (!rows.length) return [];
+      const ids = rows.map((r) => r.id);
+      const { data: v } = await sb.from('status_views').select('status_id, user_id, liked, reaction').in('status_id', ids);
+      const views = (v ?? []) as { status_id: string; user_id: string; liked: boolean; reaction: string | null }[];
+      return rows.map((r) => {
+        const mine = views.find((x) => x.status_id === r.id && x.user_id === me);
+        const own = r.author_id === me;
+        return {
+          ...r,
+          seen: own || Boolean(mine),
+          liked: Boolean(mine?.liked),
+          reaction: mine?.reaction ?? null,
+          ...(own ? { views: views.filter((x) => x.status_id === r.id && x.user_id !== me).length } : {}),
+        };
+      });
+    },
+    async postStatus(input) {
+      const me = await needUid();
+      const { data, error } = await sb.from('statuses').insert({ ...input, author_id: me }).select('*, author:profiles!statuses_author_id_fkey(*)').single();
+      if (error && /statuses|schema cache/.test(error.message)) throw new Error('Status needs a database update: run status.sql in Supabase.');
+      if (error?.message.includes('row-level security')) throw new Error('Only the Grand Sensei can post a status.');
+      fail(error);
+      return { ...(data as unknown as Status), seen: true, liked: false, reaction: null, views: 0 };
+    },
+    async deleteStatus(id) {
+      const { error } = await sb.from('statuses').delete().eq('id', id);
+      fail(error);
+    },
+    async seeStatus(id) {
+      const me = await uid();
+      if (!me) return;
+      // first view only: a like or reaction already made stays
+      await sb.from('status_views').upsert({ status_id: id, user_id: me }, { onConflict: 'status_id,user_id', ignoreDuplicates: true }).then(() => {}, () => {});
+    },
+    async likeStatus(id, on) {
+      const me = await needUid();
+      const { error } = await sb.from('status_views').upsert({ status_id: id, user_id: me, liked: on }, { onConflict: 'status_id,user_id' });
+      fail(error);
+    },
+    async reactStatus(id, emoji) {
+      const me = await needUid();
+      const { error } = await sb.from('status_views').upsert({ status_id: id, user_id: me, reaction: emoji }, { onConflict: 'status_id,user_id' });
+      fail(error);
+    },
+    async statusViewers(id) {
+      const me = await uid();
+      const { data, error } = await sb.from('status_views').select('seen_at, liked, reaction, user:profiles!status_views_user_id_fkey(*)').eq('status_id', id).order('seen_at', { ascending: false });
+      fail(error);
+      return ((data ?? []) as unknown as StatusViewer[]).filter((r) => r.user && r.user.id !== me);
+    },
+    async replyStatus(st, body) {
+      const cid = await api.openConversation(st.author_id);
+      const text = st.body || (st.kind === 'image' ? 'Photo' : st.kind === 'video' ? 'Video' : 'Status');
+      const quote = JSON.stringify({ name: 'Status', text: text.slice(0, 200), dm: true, status: { kind: st.kind, img: st.kind === 'image' ? st.media_url : null, bg: st.bg } });
+      await api.sendMessage(cid, body, quote);
     },
     async isBlocked(userId) {
       const me = await uid();
