@@ -49,9 +49,12 @@ const inkOn = (bg: string | null) => {
   return lum > 0.4 ? '#000' : '#fff';
 };
 
-export const openStatus = () => window.dispatchEvent(new Event(OPEN));
+export const openStatus = (at?: number) => window.dispatchEvent(new CustomEvent(OPEN, { detail: at }));
 export const openStatusComposer = (kind: 'text' | 'media') => window.dispatchEvent(new CustomEvent(COMPOSE, { detail: kind }));
 const changed = () => window.dispatchEvent(new Event(CHANGED));
+const NOTE = 'cx:status-note';
+/** A quiet line inside the status screen (other app messages stay hidden there) */
+const stNote = (t: string) => window.dispatchEvent(new CustomEvent(NOTE, { detail: t }));
 
 /* One list shared by the feed line and the viewer */
 let shared: Status[] | null = null;
@@ -127,56 +130,128 @@ function Ring({ items, size }: { items: Status[]; size: number }) {
   );
 }
 
-export function StatusRow() {
-  const { me } = useConnect();
+/** A small picture of one status, for the list */
+function Thumb({ s }: { s: Status }) {
+  if (s.kind === 'image' && s.media_url) return <img className="cx-st-thumb" src={s.media_url} alt="" />;
+  if (s.kind === 'video')
+    return (
+      <span className="cx-st-thumb" style={{ background: '#140a2e', color: '#fff' }}>
+        <Icon name="play" size={18} />
+      </span>
+    );
+  return (
+    <span className="cx-st-thumb" style={{ background: s.bg || STATUS_BGS[0], color: inkOn(s.bg || STATUS_BGS[0]), fontFamily: fontOf(s.font).css }}>
+      {s.body.slice(0, 40)}
+    </span>
+  );
+}
+
+/** "Today, 10:42 am" / "Yesterday, 9:05 pm", like WhatsApp */
+function clock(iso: string) {
+  const d = new Date(iso);
+  const t = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const day = new Date();
+  day.setHours(0, 0, 0, 0);
+  return d >= day ? `Today, ${t}` : `Yesterday, ${t}`;
+}
+
+const what = (s: Status) => s.body || (s.kind === 'image' ? 'Photo' : s.kind === 'video' ? 'Video' : '');
+
+/** The Status tab */
+export function StatusScreen() {
+  const { me, signedIn } = useConnect();
   const { list } = useStatuses();
-  if (!me) return null;
+  useEffect(() => {
+    if (list.some((s) => s.kind === 'text' && s.font && s.font !== 'jakarta')) loadFonts();
+  }, [list]);
+  if (!me) {
+    return (
+      <div className="cx-col cx-st-page">
+        <h1 className="cx-st-title">Status</h1>
+        <p className="cx-st-empty">{signedIn ? 'Set up your profile to see status updates.' : <><A path="/login">Sign in</A> to see the Grand Sensei’s status.</>}</p>
+      </div>
+    );
+  }
   const poster = me.is_sensei;
-  if (!poster && !list.length) return null;
-  const mine = list.filter((s) => s.author_id === me.id);
-  const shown = poster ? mine : list;
-  const author = shown[shown.length - 1]?.author ?? me;
-  const fresh = shown.some((s) => !s.seen);
+  const shown = poster ? list.filter((s) => s.author_id === me.id) : list;
   const last = shown[shown.length - 1];
+  const author = last?.author ?? me;
+  const fresh = shown.filter((s) => !s.seen);
 
   return (
-    <section className="cx-st-row" aria-label="Status">
-      <button type="button" className="cx-st-who" onClick={() => (shown.length ? openStatus() : openStatusComposer('media'))}>
-        <span className="cx-st-face">
-          {shown.length > 0 && <Ring items={shown} size={58} />}
-          <Avatar p={author} size={shown.length ? 48 : 52} />
-          {poster && !shown.length && (
-            <span className="cx-st-plus" aria-hidden="true">
-              <Icon name="plus" size={14} />
-            </span>
-          )}
-        </span>
-        <span className="cx-st-text">
-          <b>
-            {poster ? 'My status' : author.name}
-            {!poster && <SenseiBadge />}
-          </b>
-          <small>
-            {poster
-              ? shown.length
-                ? `${shown.length} ${shown.length === 1 ? 'update' : 'updates'} · ${timeAgo(last!.created_at)}`
-                : 'Add a status'
-              : `${fresh ? 'New status' : 'Status'} · ${timeAgo(last!.created_at)}`}
-          </small>
-        </span>
-      </button>
-      {poster && (
-        <span className="cx-st-add">
-          <button type="button" className="cx-icon-btn" onClick={() => openStatusComposer('text')} aria-label="Write a text status">
-            <Icon name="pen" size={20} />
-          </button>
-          <button type="button" className="cx-icon-btn" onClick={() => openStatusComposer('media')} aria-label="Add a photo or video status">
-            <Icon name="camera" size={20} />
-          </button>
-        </span>
+    <div className="cx-col cx-st-page">
+      <h1 className="cx-st-title">Status</h1>
+
+      <section className="cx-st-row" aria-label={poster ? 'My status' : 'Grand Sensei'}>
+        <button type="button" className="cx-st-who" onClick={() => (shown.length ? openStatus() : poster ? openStatusComposer('media') : undefined)} disabled={!poster && !shown.length}>
+          <span className="cx-st-face">
+            {shown.length > 0 && <Ring items={shown} size={58} />}
+            <Avatar p={author} size={shown.length ? 48 : 52} />
+            {poster && !shown.length && (
+              <span className="cx-st-plus" aria-hidden="true">
+                <Icon name="plus" size={14} />
+              </span>
+            )}
+          </span>
+          <span className="cx-st-text">
+            <b>
+              {poster ? 'My status' : author.is_sensei ? author.name : 'Grand Sensei'}
+              {!poster && <SenseiBadge />}
+            </b>
+            <small>
+              {poster
+                ? shown.length
+                  ? `${shown.length} ${shown.length === 1 ? 'update' : 'updates'} · ${timeAgo(last!.created_at)}`
+                  : 'Add a status'
+                : shown.length
+                  ? fresh.length
+                    ? `${fresh.length} new · ${timeAgo(last!.created_at)}`
+                    : `Seen · ${timeAgo(last!.created_at)}`
+                  : 'No status right now'}
+            </small>
+          </span>
+        </button>
+        {poster && (
+          <span className="cx-st-add">
+            <button type="button" className="cx-icon-btn" onClick={() => openStatusComposer('text')} aria-label="Write a text status">
+              <Icon name="pen" size={20} />
+            </button>
+            <button type="button" className="cx-icon-btn" onClick={() => openStatusComposer('media')} aria-label="Add a photo or video status">
+              <Icon name="camera" size={20} />
+            </button>
+          </span>
+        )}
+      </section>
+
+      {shown.length > 0 && (
+        <ol className="cx-st-list">
+          {shown.map((s, n) => (
+            <li key={s.id}>
+              <button type="button" onClick={() => openStatus(n)}>
+                <Thumb s={s} />
+                <span className="cx-st-line">
+                  <b className={s.seen ? '' : 'is-new'}>{what(s) || 'Status'}</b>
+                  <small>
+                    {timeAgo(s.created_at)}
+                    {poster && ` · ${s.views ? `Seen by ${s.views}` : 'No views yet'}`}
+                    {poster && s.last_view && ` · last seen ${clock(s.last_view).replace('Today, ', '')}`}
+                  </small>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ol>
       )}
-    </section>
+      {!poster && !shown.length && <p className="cx-st-empty">When the Grand Sensei posts a status, it shows here for 24 hours.</p>}
+    </div>
   );
+}
+
+/** For the tab bar: how many statuses you haven't watched */
+export function useUnseenStatus() {
+  const { me } = useConnect();
+  const { list } = useStatuses();
+  return me && !me.is_sensei ? list.filter((s) => !s.seen).length : 0;
 }
 
 /* ---------------- Back button closes full-screen layers ---------------- */
@@ -211,11 +286,12 @@ export function StatusLayer() {
   const [i, setI] = useState(0);
 
   useEffect(() => {
-    const o = () => {
+    const o = (e: Event) => {
+      const at = (e as CustomEvent<number | undefined>).detail;
       const l = listRef.current;
       const items = me?.is_sensei ? l.filter((s) => s.author_id === me?.id) : l;
       const first = items.findIndex((s) => !s.seen);
-      setI(first < 0 ? 0 : first);
+      setI(typeof at === 'number' ? at : first < 0 ? 0 : first);
       setOpen(true);
     };
     const c = (e: Event) => setCompose((e as CustomEvent<'text' | 'media'>).detail);
@@ -258,7 +334,7 @@ export function StatusLayer() {
             patch(s.id, { liked: on, seen: true });
             api.likeStatus(s.id, on).catch((e: Error) => {
               patch(s.id, { liked: !on });
-              toast(e.message);
+              stNote(e.message);
             });
           }}
           onReact={(s, emoji) => {
@@ -267,7 +343,7 @@ export function StatusLayer() {
             api.reactStatus(s.id, next).catch(
               (e: Error) => {
                 patch(s.id, { reaction: s.reaction });
-                toast(e.message);
+                stNote(e.message);
               },
             );
           }}
@@ -277,9 +353,13 @@ export function StatusLayer() {
           onDelete={async (s) => {
             await api.deleteStatus(s.id);
             setList((l) => l.filter((x) => x.id !== s.id));
-            toast('Status deleted');
-            if (items.length <= 1) setOpen(false);
-            else setI((n) => Math.max(0, Math.min(n, items.length - 2)));
+            if (items.length <= 1) {
+              toast('Status deleted');
+              setOpen(false);
+            } else {
+              stNote('Deleted');
+              setI((n) => Math.max(0, Math.min(n, items.length - 2)));
+            }
           }}
         />
       )}
@@ -320,7 +400,7 @@ function Player({
   onReply: (s: Status, text: string) => Promise<void>;
   onDelete: (s: Status) => Promise<void>;
 }) {
-  const { me, ask, toast } = useConnect();
+  const { me, ask } = useConnect();
   const s = items[i];
   const own = s.author_id === me?.id;
   const [held, setHeld] = useState(false);
@@ -336,6 +416,12 @@ function Player({
     setNote(t);
     window.setTimeout(() => setNote((n) => (n === t ? '' : n)), 1800);
   };
+  useEffect(() => {
+    const h = (e: Event) => say((e as CustomEvent<string>).detail);
+    window.addEventListener(NOTE, h);
+    return () => window.removeEventListener(NOTE, h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (s.kind === 'text' && s.font && s.font !== 'jakarta') loadFonts();
   }, [s.kind, s.font]);
@@ -449,7 +535,7 @@ function Player({
       say('Sent');
       box.current?.blur();
     } catch (e) {
-      toast((e as Error).message);
+      say((e as Error).message);
     } finally {
       setSending(false);
     }
@@ -469,7 +555,7 @@ function Player({
     setSheet(true);
     const ok = await ask({ title: 'Delete this status?', body: 'Everyone stops seeing it now.', confirm: 'Delete', danger: true });
     setSheet(false);
-    if (ok) onDelete(s).catch((e: Error) => toast(e.message));
+    if (ok) onDelete(s).catch((e: Error) => say(e.message));
   };
 
   const bg = s.kind === 'text' ? s.bg || STATUS_BGS[0] : '#000';
@@ -607,7 +693,7 @@ function Viewers({ s, onClose }: { s: Status; onClose: () => void }) {
                   <Avatar p={v.user} size={40} />
                   <span className="cx-st-viewer">
                     <b>{v.user.name}</b>
-                    <small>{timeAgo(v.seen_at)}</small>
+                    <small>{clock(v.seen_at)}</small>
                   </span>
                   {v.liked && (
                     <span className="cx-st-liked" aria-label="Liked">
@@ -628,7 +714,12 @@ function Viewers({ s, onClose }: { s: Status; onClose: () => void }) {
 /* ---------------- Posting (Grand Sensei) ---------------- */
 
 function Composer({ start, onClose, onPosted }: { start: 'text' | 'media'; onClose: () => void; onPosted: (s: Status) => void }) {
-  const { api, toast } = useConnect();
+  const { api } = useConnect();
+  const [note, setNote] = useState('');
+  const toast = (t: string) => {
+    setNote(t);
+    window.setTimeout(() => setNote((n) => (n === t ? '' : n)), 3000);
+  };
   const [mode, setMode] = useState<'text' | 'media'>(start);
   const [bg, setBg] = useState(STATUS_BGS[0]);
   const [font, setFont] = useState(STATUS_FONTS[0].key);
@@ -776,6 +867,7 @@ function Composer({ start, onClose, onPosted }: { start: 'text' | 'media'; onClo
       )}
 
       <footer className="cx-st-foot">
+        {note && <span className="cx-st-note">{note}</span>}
         {progress !== null && (
           <span className="cx-st-progress" aria-label="Posting">
             <i style={{ transform: `scaleX(${Math.max(0.04, progress)})` }} />

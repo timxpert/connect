@@ -1,6 +1,5 @@
 'use client';
 
-import { StatusRow } from './status';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnect } from './context';
 import { navigate } from './router';
@@ -2109,7 +2108,6 @@ export function Inbox() {
         )}
       </div>
       {newGroup && <NewGroupSheet onClose={() => setNewGroup(false)} />}
-      <StatusRow />
 
       {askAlerts && (
         <div className="cx-alerts-ask">

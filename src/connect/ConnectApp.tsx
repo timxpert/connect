@@ -8,7 +8,7 @@ import { play, setSoundOn, soundOn } from './sounds';
 import { alertsAllowed, alertsSupported, askForAlerts, notify, pushOn, registerAlerts } from './alerts';
 import { startPresence } from './presence';
 import { TopBars } from './topbars';
-import { StatusLayer } from './status';
+import { StatusLayer, StatusScreen, useUnseenStatus } from './status';
 import { keyboardOver, useKeyboardOverlay } from './keyboard';
 import { guardDevice } from './device';
 import { CHAT_COLORS, useAppearance } from './appearance';
@@ -98,6 +98,7 @@ const TABS = [
   { path: '/students', label: 'Members', icon: 'people' as const, match: ['students', 'profile', 'challenge'] },
   // On phones Connections lives in the account menu, to keep the bottom bar to five
   { path: '/connections', label: 'Connections', icon: 'link2' as const, match: ['connections'], desktopOnly: true },
+  { path: '/status', label: 'Status', icon: 'status' as const, match: ['status'] },
   { path: '/messages', label: 'Messages', icon: 'chat' as const, match: ['messages', 'chat', 'group', 'group-info'] },
 ];
 
@@ -296,6 +297,7 @@ function Shell({ route }: { route: Route }) {
   };
   const allCounts = useCounts(onMessage, onGroup, onGroupMessage);
   const counts = focusing ? { unread: 0, requests: 0, messages: 0 } : allCounts;
+  const unseenStatus = useUnseenStatus();
   useEffect(() => {
     registerAlerts();
   }, []);
@@ -448,6 +450,8 @@ function Shell({ route }: { route: Route }) {
         return <PostScreen key={route.id} id={route.id} />;
       case 'messages':
         return <Inbox />;
+      case 'status':
+        return <StatusScreen />;
       case 'appearance':
         return <AppearanceScreen />;
       case 'group':
@@ -517,6 +521,7 @@ function Shell({ route }: { route: Route }) {
                 {t.label}
                 {t.path === '/connections' && <Dot n={counts.requests} />}
                 {t.path === '/messages' && <Dot n={counts.messages} />}
+                {t.path === '/status' && <Dot n={unseenStatus} />}
               </A>
             ))}
           </nav>
@@ -644,6 +649,7 @@ function Shell({ route }: { route: Route }) {
                 <Icon name={t.icon} />
                 {t.path === '/connections' && <Dot n={counts.requests} />}
                 {t.path === '/messages' && <Dot n={counts.messages} />}
+                {t.path === '/status' && <Dot n={unseenStatus} />}
               </span>
               <span>{t.label}</span>
             </A>

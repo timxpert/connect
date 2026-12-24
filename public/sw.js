@@ -109,7 +109,7 @@ self.addEventListener('push', (e) => {
         badge: '/assets/badge-96.png',
         data: { url: d.url || '/', lines },
         // Android web notifications can't take typing inside them, so Reply opens the chat ready to type
-        actions: d.call || d.force ? [] : [{ action: 'reply', title: 'Reply' }],
+        actions: d.call || d.force || d.noReply ? [] : [{ action: 'reply', title: 'Reply' }],
       });
     })(),
   );

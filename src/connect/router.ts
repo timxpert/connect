@@ -31,6 +31,7 @@ export type Route =
   | { name: 'group-info'; gid?: string }
   | { name: 'join'; token: string }
   | { name: 'appearance' }
+  | { name: 'status' }
   | { name: 'notfound' };
 
 const hashMode = () => typeof window !== 'undefined' && Boolean((window as unknown as { __CONNECT_HASH__?: boolean }).__CONNECT_HASH__);
@@ -66,6 +67,7 @@ export function parse(path: string): Route {
   if (a === 'reviews') return { name: 'reviews' };
   if (a === 'devices') return { name: 'devices' };
   if (a === 'appearance') return { name: 'appearance' };
+  if (a === 'status') return { name: 'status' };
   if (a === 'learn') {
     if (!b) return { name: 'learn' };
     if (b === 'new') return { name: 'lesson-edit' };

@@ -129,7 +129,7 @@ export function createLiveApi(url: string, anonKey: string, redirectTo: string):
   }
 
   /** Tells the server to send phone notifications for a message just sent (never blocks the send) */
-  function ping(kind: 'dm' | 'group', id: string, path: string) {
+  function ping(kind: 'dm' | 'group' | 'status', id: string, path: string) {
     void (async () => {
       try {
         const token = (await sb.auth.getSession()).data.session?.access_token;
@@ -1598,8 +1598,8 @@ export function createLiveApi(url: string, anonKey: string, redirectTo: string):
       const rows = (data ?? []) as unknown as Status[];
       if (!rows.length) return [];
       const ids = rows.map((r) => r.id);
-      const { data: v } = await sb.from('status_views').select('status_id, user_id, liked, reaction').in('status_id', ids);
-      const views = (v ?? []) as { status_id: string; user_id: string; liked: boolean; reaction: string | null }[];
+      const { data: v } = await sb.from('status_views').select('status_id, user_id, liked, reaction, seen_at').in('status_id', ids);
+      const views = (v ?? []) as { status_id: string; user_id: string; liked: boolean; reaction: string | null; seen_at: string }[];
       return rows.map((r) => {
         const mine = views.find((x) => x.status_id === r.id && x.user_id === me);
         const own = r.author_id === me;
@@ -1608,7 +1608,12 @@ export function createLiveApi(url: string, anonKey: string, redirectTo: string):
           seen: own || Boolean(mine),
           liked: Boolean(mine?.liked),
           reaction: mine?.reaction ?? null,
-          ...(own ? { views: views.filter((x) => x.status_id === r.id && x.user_id !== me).length } : {}),
+          ...(own
+            ? (() => {
+                const seen = views.filter((x) => x.status_id === r.id && x.user_id !== me);
+                return { views: seen.length, last_view: seen.reduce<string | null>((a, x) => (!a || x.seen_at > a ? x.seen_at : a), null) };
+              })()
+            : {}),
         };
       });
     },
@@ -1624,7 +1629,9 @@ export function createLiveApi(url: string, anonKey: string, redirectTo: string):
       if (error && /statuses|schema cache/.test(error.message)) throw new Error('Status needs a database update: run status.sql in Supabase.');
       if (error?.message.includes('row-level security')) throw new Error('Only the Grand Sensei can post a status.');
       fail(error);
-      return { ...(data as unknown as Status), seen: true, liked: false, reaction: null, views: 0 };
+      const made = data as unknown as Status;
+      ping('status', made.id, '/status');
+      return { ...made, seen: true, liked: false, reaction: null, views: 0 };
     },
     async deleteStatus(id) {
       const { error } = await sb.from('statuses').delete().eq('id', id);

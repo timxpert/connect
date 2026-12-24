@@ -144,6 +144,30 @@ export async function POST(req: Request) {
         url: link('/messages/group'),
       };
     }
+  } else if (body.kind === 'status') {
+    // a new status from the Grand Sensei: every member is told
+    const { data: st } = await admin.from('statuses').select('id, author_id, kind, body').eq('id', String(body.id)).maybeSingle();
+    const s = st as { id: string; author_id: string; kind: string; body: string } | null;
+    if (!s || s.author_id !== uid || !(sender as { is_sensei?: boolean }).is_sensei) return Response.json({ ok: false });
+    type Person = { id: string; banned_at?: string | null; alert_level?: string | null };
+    const [pr, { data: removed }] = await Promise.all([
+      admin.from('profiles').select('id, banned_at, alert_level').or('is_student.eq.true,is_sensei.eq.true,is_moderator.eq.true'),
+      admin.from('group_removed').select('user_id, banned'),
+    ]);
+    let people = pr.data as unknown as Person[] | null;
+    // alerts.sql not run yet: no alert levels
+    if (pr.error) people = (await admin.from('profiles').select('id, banned_at').or('is_student.eq.true,is_sensei.eq.true,is_moderator.eq.true')).data as unknown as Person[] | null;
+    const out = new Set([...((removed ?? []) as { user_id: string; banned?: boolean }[]).filter((r) => r.banned).map((r) => r.user_id), uid]);
+    to = (people ?? []).filter((p) => !p.banned_at && !out.has(p.id) && p.alert_level !== 'off').map((p) => p.id);
+    const words = plain(s.body || '').trim();
+    data = {
+      title: sender.name,
+      body: (s.kind === 'image' ? `📷 New status${words ? `: ${words}` : ''}` : s.kind === 'video' ? `🎥 New status${words ? `: ${words}` : ''}` : `New status: ${words}`).slice(0, 300),
+      icon: sender.avatar_url,
+      tag: 'status',
+      url: link('/status'),
+      noReply: true,
+    };
   } else {
     return Response.json({ ok: false });
   }

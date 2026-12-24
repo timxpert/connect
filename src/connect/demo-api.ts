@@ -584,7 +584,7 @@ export function createDemoApi(): ConnectApi {
         statuses.map((x) => {
           const v = statusViews.get(`${x.id}:${current}`);
           const own = x.author_id === current;
-          return { ...x, author: who(x.author_id), seen: own || Boolean(v), liked: Boolean(v?.liked), reaction: v?.reaction ?? null, ...(own ? { views: [...statusViews.keys()].filter((k) => k.startsWith(`${x.id}:`)).length } : {}) };
+          return { ...x, author: who(x.author_id), seen: own || Boolean(v), liked: Boolean(v?.liked), reaction: v?.reaction ?? null, ...(own ? { views: [...statusViews.keys()].filter((k) => k.startsWith(`${x.id}:`)).length, last_view: [...statusViews.entries()].filter(([k]) => k.startsWith(`${x.id}:`)).map(([, v]) => v.seen_at).sort().pop() ?? null } : {}) };
         }),
       );
     },

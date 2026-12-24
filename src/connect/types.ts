@@ -517,6 +517,8 @@ export type Status = {
   reaction: string | null;
   /** the poster only */
   views?: number;
+  /** the poster only: when someone last watched it */
+  last_view?: string | null;
 };
 
 export type StatusViewer = { user: Profile; seen_at: string; liked: boolean; reaction: string | null };

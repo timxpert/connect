@@ -9,7 +9,6 @@ import { timeAgo } from './media';
 import { profileLinks } from './links';
 import { peek } from './cache';
 import { ContinueLearning } from './learning';
-import { StatusRow } from './status';
 import { ChallengeStats, ChallengeTab, MembersTabs, ProjectsTab } from './challenge';
 import { PHASES, SKILLS, type ChallengeStat, type Comment, type ConnectionStatus, type Post, type Profile } from './types';
 
@@ -73,7 +72,6 @@ export function Feed() {
   return (
     <div className="cx-col cx-stream">
       <h1 className="sr-only">Feed</h1>
-      <StatusRow />
       <div className="cx-tabs" role="tablist" aria-label="Feed">
         {FEEDS.filter((f) => !f.needsAccount || me).map((f) => (
           <button key={f.key} type="button" role="tab" aria-selected={tab === f.key} className={tab === f.key ? 'is-on' : ''} onClick={() => setTab(f.key)}>
