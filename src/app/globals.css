@@ -11679,3 +11679,9 @@ html[data-cx-theme='dark'] .cx-toast.is-quiet {
   font-weight: 500;
   box-shadow: none;
 }
+
+/* Photos sit straight on the card: no dark bars around them */
+.cx-media.cx-media-img,
+.cx-media.cx-gallery {
+  background: none;
+}

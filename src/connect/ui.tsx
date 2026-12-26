@@ -562,7 +562,7 @@ export function Media({ post, priority = false }: { post: Pick<Post, 'kind' | 'm
   }
   if (post.kind === 'image') {
     return (
-      <div className="cx-media">
+      <div className="cx-media cx-media-img">
         <img src={url} alt={post.caption ? post.caption.slice(0, 120) : 'Posted work'} loading={priority ? 'eager' : 'lazy'} />
       </div>
     );
