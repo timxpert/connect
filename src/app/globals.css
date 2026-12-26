@@ -11685,3 +11685,11 @@ html[data-cx-theme='dark'] .cx-toast.is-quiet {
 .cx-media.cx-gallery {
   background: none;
 }
+
+/* Every photo in a post takes the first photo's shape */
+.cx-gallery {
+  max-height: none;
+}
+.cx-gallery-track img {
+  object-fit: cover;
+}

@@ -527,7 +527,7 @@ export function Gallery({ images, alt, priority = false }: { images: string[]; a
             draggable={false}
             onLoad={i === 0 ? (e) => {
               const im = e.currentTarget;
-              if (im.naturalWidth && im.naturalHeight) setRatio(Math.min(1.91, Math.max(0.8, im.naturalWidth / im.naturalHeight)));
+              if (im.naturalWidth && im.naturalHeight) setRatio(im.naturalWidth / im.naturalHeight);
             } : undefined}
           />
         ))}
