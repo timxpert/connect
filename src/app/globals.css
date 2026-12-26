@@ -11668,3 +11668,14 @@ html[data-cx-theme='dark'] .cx-msg.is-mine .cx-link {
   place-items: center;
   color: var(--muted);
 }
+
+/* Quiet note: just a word, no pill */
+.cx-toast.is-quiet,
+html[data-cx-theme='dark'] .cx-toast.is-quiet {
+  padding: 4px 10px;
+  background: rgba(20, 10, 46, 0.55);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 500;
+  box-shadow: none;
+}

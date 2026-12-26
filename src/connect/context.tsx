@@ -10,7 +10,8 @@ type Ctx = {
   me: Profile | null | undefined;
   signedIn: boolean;
   refreshMe: () => Promise<void>;
-  toast: (msg: string) => void;
+  /** quiet: a small, short note for routine confirmations like "Posted" */
+  toast: (msg: string, opts?: { quiet?: boolean }) => void;
   /** In-page dialog. With `input`, resolves to the typed text; without, to 'ok'. Null when cancelled. */
   ask: (o: { title: string; body?: string; input?: string; value?: string; confirm: string; danger?: boolean }) => Promise<string | null>;
 };
@@ -59,9 +60,11 @@ export function ConnectProvider({ api, children }: { api: ConnectApi; children: 
     });
   }, [api, refreshMe]);
 
-  const toast = useCallback((msg: string) => {
+  const [quiet, setQuiet] = useState(false);
+  const toast = useCallback((msg: string, opts?: { quiet?: boolean }) => {
     setNote(msg);
-    window.setTimeout(() => setNote((n) => (n === msg ? '' : n)), 3200);
+    setQuiet(Boolean(opts?.quiet));
+    window.setTimeout(() => setNote((n) => (n === msg ? '' : n)), opts?.quiet ? 1600 : 3200);
   }, []);
 
   const ask = useCallback<Ctx['ask']>(
@@ -109,7 +112,7 @@ export function ConnectProvider({ api, children }: { api: ConnectApi; children: 
           </form>
         </div>
       )}
-      <div className={note ? 'cx-toast is-on' : 'cx-toast'} role="status" aria-live="polite">
+      <div className={`cx-toast${note ? ' is-on' : ''}${quiet ? ' is-quiet' : ''}`} role="status" aria-live="polite">
         {note}
       </div>
     </ConnectCtx.Provider>

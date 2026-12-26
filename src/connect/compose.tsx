@@ -255,7 +255,7 @@ export function Composer() {
       if (kind !== 'text' && !media_url) throw new Error(attach.type === 'video' ? 'The video didn’t upload. Remove it and pick it again.' : 'The photo didn’t upload. Remove it and pick it again.');
       const p = await api.createPost({ kind, media_url, images: images && images.length > 1 ? images : undefined, caption, tag: feedback && !sensei ? 'feedback' : 'sharing', community: sensei });
       play('post');
-      toast(sensei ? 'Posted to Community' : 'Posted');
+      toast('Posted', { quiet: true });
       window.dispatchEvent(new CustomEvent(POST_DONE, { detail: p }));
       reset();
     } catch (e) {
