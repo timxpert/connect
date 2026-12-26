@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { navigate, onLinkClick, to } from './router';
 import { withLinks } from './format';
 import { useConnect } from './context';
@@ -500,56 +501,109 @@ export function shortBio(bio: string | null | undefined) {
 
 export const isVideoFile = (url: string) => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(url) || url.startsWith('blob:');
 
-/** Several photos: swipe sideways, with a count and dots */
+/** Back button closes an open layer instead of leaving the page */
+function useBackToClose(open: boolean, close: () => void) {
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!open) return;
+    let popped = false;
+    window.history.pushState({ ...(window.history.state ?? {}), cxLayer: Date.now() }, '');
+    const onPop = () => {
+      popped = true;
+      closeRef.current();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      if (!popped) window.history.back();
+    };
+  }, [open]);
+}
+
+/** Several photos, laid out like LinkedIn: the first one large, the rest in a row under it */
 export function Gallery({ images, alt, priority = false }: { images: string[]; alt: string; priority?: boolean }) {
-  const track = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState(0);
+  const [open, setOpen] = useState<number | null>(null);
   const [ratio, setRatio] = useState<number | null>(null);
-  const onScroll = () => {
-    const el = track.current;
-    if (el) setAt(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
-  };
-  const go = (e: React.MouseEvent, step: number) => {
+  const shown = images.length === 2 ? images : images.slice(0, 4);
+  const extra = images.length - shown.length;
+  const tap = (e: React.MouseEvent, i: number) => {
     e.preventDefault();
     e.stopPropagation();
-    const el = track.current;
-    if (el) el.scrollTo({ left: (at + step) * el.clientWidth, behavior: 'smooth' });
+    setOpen(i);
   };
+  const two = images.length === 2;
   return (
-    <div className="cx-media cx-gallery" style={ratio ? { aspectRatio: String(ratio) } : undefined}>
-      <div className="cx-gallery-track" ref={track} onScroll={onScroll}>
-        {images.map((src, i) => (
-          <img
+    <>
+      <div className={`cx-media cx-grid cx-grid-${two ? 'two' : 'many'}`} style={{ ['--rows' as string]: String(shown.length - 1) }}>
+        {shown.map((src, i) => (
+          <button
+            type="button"
             key={src + i}
-            src={src}
-            alt={`${alt} (${i + 1} of ${images.length})`}
-            loading={priority && i === 0 ? 'eager' : 'lazy'}
-            draggable={false}
-            onLoad={i === 0 ? (e) => {
-              const im = e.currentTarget;
-              if (im.naturalWidth && im.naturalHeight) setRatio(im.naturalWidth / im.naturalHeight);
-            } : undefined}
-          />
+            className={i === 0 && !two ? 'cx-grid-cell is-big' : 'cx-grid-cell'}
+            style={i === 0 && !two && ratio ? { aspectRatio: String(Math.max(0.8, Math.min(1.91, ratio))) } : undefined}
+            onClick={(e) => tap(e, i)}
+            aria-label={`Open photo ${i + 1} of ${images.length}`}
+          >
+            <img
+              src={src}
+              alt={`${alt} (${i + 1} of ${images.length})`}
+              loading={priority && i === 0 ? 'eager' : 'lazy'}
+              draggable={false}
+              onLoad={i === 0 ? (e) => {
+                const im = e.currentTarget;
+                if (im.naturalWidth && im.naturalHeight) setRatio(im.naturalWidth / im.naturalHeight);
+              } : undefined}
+            />
+            {i === shown.length - 1 && extra > 0 && <span className="cx-grid-more">+{extra}</span>}
+          </button>
         ))}
       </div>
-      <span className="cx-gallery-count" aria-hidden="true">
-        {at + 1}/{images.length}
-      </span>
-      {at > 0 && (
-        <button type="button" className="cx-gallery-arrow is-prev" onClick={(e) => go(e, -1)} aria-label="Previous photo">
-          <Icon name="back" size={18} />
-        </button>
-      )}
-      {at < images.length - 1 && (
-        <button type="button" className="cx-gallery-arrow is-next" onClick={(e) => go(e, 1)} aria-label="Next photo">
-          <Icon name="back" size={18} />
-        </button>
-      )}
-      <span className="cx-gallery-dots" aria-hidden="true">
-        {images.map((_, i) => (
-          <i key={i} className={i === at ? 'is-on' : ''} />
+      {open !== null && createPortal(<PhotoViewer images={images} start={open} alt={alt} onClose={() => setOpen(null)} />, document.body)}
+    </>
+  );
+}
+
+/** Full screen: swipe through every photo in the post */
+function PhotoViewer({ images, start, alt, onClose }: { images: string[]; start: number; alt: string; onClose: () => void }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(start);
+  useBackToClose(true, onClose);
+  useLayoutEffect(() => {
+    const el = track.current;
+    if (el) el.scrollLeft = start * el.clientWidth;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [start]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = track.current;
+      if (e.key === 'Escape') onClose();
+      else if (el && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) el.scrollBy({ left: e.key === 'ArrowRight' ? el.clientWidth : -el.clientWidth, behavior: 'smooth' });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="cx-pv" role="dialog" aria-modal="true" aria-label="Photos">
+      <div className="cx-pv-track" ref={track} onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}>
+        {images.map((src, i) => (
+          <div className="cx-pv-slide" key={src + i}>
+            <img src={src} alt={`${alt} (${i + 1} of ${images.length})`} draggable={false} />
+          </div>
         ))}
-      </span>
+      </div>
+      <header className="cx-pv-head">
+        <button type="button" onClick={onClose} aria-label="Close">
+          <Icon name="close" />
+        </button>
+        <span>
+          {at + 1} of {images.length}
+        </span>
+      </header>
     </div>
   );
 }
