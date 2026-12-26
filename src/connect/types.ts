@@ -47,6 +47,8 @@ export type Post = {
   /** text posts have no media; video is an uploaded file or a YouTube/Vimeo/Instagram/TikTok link */
   kind: 'image' | 'video' | 'text';
   media_url: string | null;
+  /** Photo posts with more than one photo (up to 10); media_url is the first */
+  images?: string[] | null;
   caption: string;
   tag: 'sharing' | 'feedback';
   /** A grand sensei post on the Community feed */
@@ -319,7 +321,7 @@ export interface ConnectApi {
   listSaved(): Promise<Post[]>;
   setSaved(postId: string, on: boolean): Promise<void>;
   getPost(id: string): Promise<Post | null>;
-  createPost(input: { kind: 'image' | 'video' | 'text'; media_url: string | null; caption: string; tag: 'sharing' | 'feedback'; community?: boolean }): Promise<Post>;
+  createPost(input: { kind: 'image' | 'video' | 'text'; media_url: string | null; images?: string[]; caption: string; tag: 'sharing' | 'feedback'; community?: boolean }): Promise<Post>;
   deletePost(id: string): Promise<void>;
   setLike(postId: string, on: boolean): Promise<void>;
   listComments(postId: string): Promise<Comment[]>;

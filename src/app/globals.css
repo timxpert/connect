@@ -11540,3 +11540,131 @@ html[data-cx-theme='dark'] .cx-msg.is-mine .cx-link {
 .cx-kept[hidden] {
   display: none !important;
 }
+
+/* ---------- Posts with several photos ---------- */
+.cx-gallery {
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  max-height: 80vh;
+}
+.cx-gallery-track {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.cx-gallery-track::-webkit-scrollbar {
+  display: none;
+}
+.cx-gallery-track img {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.cx-gallery-count {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+.cx-gallery-dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  pointer-events: none;
+}
+.cx-gallery-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.4);
+}
+.cx-gallery-dots i.is-on {
+  background: #fff;
+}
+.cx-gallery-arrow {
+  position: absolute;
+  top: 50%;
+  display: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-top: -16px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  color: #140a2e;
+}
+.cx-gallery-arrow.is-prev {
+  left: 10px;
+}
+.cx-gallery-arrow.is-next {
+  right: 10px;
+}
+.cx-gallery-arrow.is-next svg {
+  transform: scaleX(-1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .cx-gallery:hover .cx-gallery-arrow {
+    display: grid;
+  }
+}
+.cx-cmp-pics {
+  display: grid;
+  gap: 8px;
+}
+.cx-cmp-pics-n {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.cx-cmp-pics-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.cx-cmp-pics-row::-webkit-scrollbar {
+  display: none;
+}
+.cx-cmp-pic {
+  position: relative;
+  flex: 0 0 104px;
+  height: 104px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--tint);
+}
+.cx-cmp-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cx-cmp-pic .cx-cmp-remove {
+  top: 5px;
+  right: 5px;
+  width: 26px;
+  height: 26px;
+}
+.cx-cmp-pic-add {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { navigate, onLinkClick, to } from './router';
 import { withLinks } from './format';
 import { useConnect } from './context';
@@ -500,9 +500,66 @@ export function shortBio(bio: string | null | undefined) {
 
 export const isVideoFile = (url: string) => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(url) || url.startsWith('blob:');
 
-export function Media({ post, priority = false }: { post: Pick<Post, 'kind' | 'media_url' | 'caption'>; priority?: boolean }) {
+/** Several photos: swipe sideways, with a count and dots */
+export function Gallery({ images, alt, priority = false }: { images: string[]; alt: string; priority?: boolean }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+  const [ratio, setRatio] = useState<number | null>(null);
+  const onScroll = () => {
+    const el = track.current;
+    if (el) setAt(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
+  };
+  const go = (e: React.MouseEvent, step: number) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const el = track.current;
+    if (el) el.scrollTo({ left: (at + step) * el.clientWidth, behavior: 'smooth' });
+  };
+  return (
+    <div className="cx-media cx-gallery" style={ratio ? { aspectRatio: String(ratio) } : undefined}>
+      <div className="cx-gallery-track" ref={track} onScroll={onScroll}>
+        {images.map((src, i) => (
+          <img
+            key={src + i}
+            src={src}
+            alt={`${alt} (${i + 1} of ${images.length})`}
+            loading={priority && i === 0 ? 'eager' : 'lazy'}
+            draggable={false}
+            onLoad={i === 0 ? (e) => {
+              const im = e.currentTarget;
+              if (im.naturalWidth && im.naturalHeight) setRatio(Math.min(1.91, Math.max(0.8, im.naturalWidth / im.naturalHeight)));
+            } : undefined}
+          />
+        ))}
+      </div>
+      <span className="cx-gallery-count" aria-hidden="true">
+        {at + 1}/{images.length}
+      </span>
+      {at > 0 && (
+        <button type="button" className="cx-gallery-arrow is-prev" onClick={(e) => go(e, -1)} aria-label="Previous photo">
+          <Icon name="back" size={18} />
+        </button>
+      )}
+      {at < images.length - 1 && (
+        <button type="button" className="cx-gallery-arrow is-next" onClick={(e) => go(e, 1)} aria-label="Next photo">
+          <Icon name="back" size={18} />
+        </button>
+      )}
+      <span className="cx-gallery-dots" aria-hidden="true">
+        {images.map((_, i) => (
+          <i key={i} className={i === at ? 'is-on' : ''} />
+        ))}
+      </span>
+    </div>
+  );
+}
+
+export function Media({ post, priority = false }: { post: Pick<Post, 'kind' | 'media_url' | 'caption'> & { images?: string[] | null }; priority?: boolean }) {
   const url = post.media_url;
   if (post.kind === 'text' || !url) return null;
+  if (post.kind === 'image' && post.images && post.images.length > 1) {
+    return <Gallery images={post.images} alt={post.caption ? post.caption.slice(0, 120) : 'Posted work'} priority={priority} />;
+  }
   if (post.kind === 'image') {
     return (
       <div className="cx-media">

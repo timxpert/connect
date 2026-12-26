@@ -662,7 +662,10 @@ export function createLiveApi(url: string, anonKey: string, redirectTo: string):
     },
     async createPost(input) {
       const me = await needUid();
-      const { data, error } = await sb.from('posts').insert({ ...input, author_id: me }).select(POST_SELECT).single();
+      const row: Record<string, unknown> = { ...input, author_id: me };
+      if (!input.images || input.images.length < 2) delete row.images;
+      const { data, error } = await sb.from('posts').insert(row).select(POST_SELECT).single();
+      if (error && /images/.test(error.message)) throw new Error('Posting several photos needs a database update first (posts-images.sql).');
       if (error?.message.includes('row-level security')) {
         throw new Error(input.community ? 'Only the grand sensei can post to the Community feed.' : 'Only members can post work.');
       }
