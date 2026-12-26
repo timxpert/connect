@@ -2,8 +2,14 @@
    1. Shows message notifications (also from the server: see 3) and opens the right chat when one is tapped.
    2. Keeps photos (profile pictures, posts, chat photos) on the phone after
       they load once, so they show instantly next time and don't use data again.
-      Only pictures are kept; pages and data always come fresh. */
+      Only pictures are kept; pages and data always come fresh.
+   4. Keeps Connect itself (the page and its code) on the phone, so it opens
+      straight away from what's saved and fetches the newest version in the
+      background for next time. */
 const PHOTOS = 'cx-photos-v1';
+const SHELL = 'cx-shell-v1';
+const CODE = 'cx-code-v1';
+const MAX_CODE = 300;
 const MAX_PHOTOS = 400;
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -11,7 +17,13 @@ self.addEventListener('activate', (e) =>
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('cx-photos-') && k !== PHOTOS).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => (k.startsWith('cx-photos-') && k !== PHOTOS) || (k.startsWith('cx-shell-') && k !== SHELL) || (k.startsWith('cx-code-') && k !== CODE))
+            .map((k) => caches.delete(k)),
+        ),
+      )
       .then(() => self.clients.claim()),
   ),
 );
@@ -32,8 +44,72 @@ async function trim(cache) {
   const keys = await cache.keys();
   for (let i = 0; i < keys.length - MAX_PHOTOS; i++) await cache.delete(keys[i]);
 }
+/** A page of Connect itself (not the API, not a file) */
+const isPage = (req) => {
+  if (req.method !== 'GET' || req.mode !== 'navigate') return false;
+  const u = new URL(req.url);
+  return u.origin === self.location.origin && !u.pathname.startsWith('/api/') && !/\.[a-z0-9]+$/i.test(u.pathname);
+};
+/** Connect's code files: their names change with every update, so a saved copy never goes stale */
+const isCode = (req) => {
+  if (req.method !== 'GET') return false;
+  const u = new URL(req.url);
+  return u.origin === self.location.origin && u.pathname.startsWith('/_next/static/');
+};
+async function freshPage(req, key) {
+  const res = await fetch(req);
+  if (res.ok && res.status === 200 && !res.redirected && (res.headers.get('content-type') || '').includes('text/html')) {
+    const cache = await caches.open(SHELL);
+    await cache.put(key, res.clone());
+  }
+  return res;
+}
 self.addEventListener('fetch', (e) => {
-  if (!isPhoto(e.request)) return;
+  const req = e.request;
+  if (isPage(req)) {
+    const u = new URL(req.url);
+    const key = u.origin + u.pathname;
+    e.respondWith(
+      (async () => {
+        const hit = await (await caches.open(SHELL)).match(key);
+        const update = freshPage(req, key);
+        if (hit) {
+          // open from the saved copy now; the newest version is saved for next time
+          e.waitUntil(update.catch(() => {}));
+          return hit;
+        }
+        try {
+          return await update;
+        } catch {
+          const any = await (await caches.open(SHELL)).match(u.origin + '/');
+          return any || Response.error();
+        }
+      })(),
+    );
+    return;
+  }
+  if (isCode(req)) {
+    e.respondWith(
+      (async () => {
+        const cache = await caches.open(CODE);
+        const hit = await cache.match(req);
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok) {
+          cache
+            .put(req, res.clone())
+            .then(async () => {
+              const keys = await cache.keys();
+              for (let i = 0; i < keys.length - MAX_CODE; i++) await cache.delete(keys[i]);
+            })
+            .catch(() => {});
+        }
+        return res;
+      })(),
+    );
+    return;
+  }
+  if (!isPhoto(req)) return;
   e.respondWith(
     (async () => {
       const cache = await caches.open(PHOTOS);
